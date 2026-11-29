@@ -38,8 +38,7 @@ async function openEntry(title = 'Synthetic gift') {
   await fireEvent.press(await screen.findByRole('button', { name: 'Quick Add' }));
   await fireEvent.changeText(await screen.findByLabelText('Title'), title);
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
-  await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Sort the Inbox, to sort: 1' }));
   await fireEvent.press(await screen.findByRole('button', { name: title }));
   await screen.findByRole('header', { name: title });
 }
@@ -105,7 +104,8 @@ describe('photos on entries (FR-049, FR-050)', () => {
     await screen.findByRole('button', { name: 'Photo 1 of 1' });
     expect(mockMedia.store.files.size).toBe(2);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
     await act(async () => {

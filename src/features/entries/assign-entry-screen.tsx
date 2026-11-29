@@ -4,10 +4,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { OptionGroup } from '@/components/option-group';
+import { EmptyState, ErrorState, LoadingState } from '@/components/screen-states';
+import { useToast } from '@/components/toast';
 import type { Category, Collection } from '@/domain/catalog';
 import type { Entry } from '@/domain/entries';
 import { assignedTo } from '@/domain/entry-placement';
-import { spacing } from '@/design-system/tokens';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
@@ -20,9 +22,8 @@ import { useTranslation } from '@/localization/localization-provider';
  * half-assigned (B-006); the status follows O-021.
  */
 export function AssignEntryScreen({ id }: { id: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
-  const { data } = useCatalogData(async ({ entries, collections, categories }) => ({
+  const { data, failed, reload } = useCatalogData(async ({ entries, collections, categories }) => ({
     entry: await entries.get(id),
     collections: await collections.list({ archived: false }),
     categories: await categories.listAll(),
@@ -34,13 +35,25 @@ export function AssignEntryScreen({ id }: { id: string }) {
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        failed ? (
+          <ErrorState onRetry={reload} />
+        ) : (
+          <LoadingState />
+        )
       ) : !data.entry ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
       ) : data.collections.length === 0 ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>
-          {t('entries.noCollections')}
-        </Text>
+        <EmptyState
+          icon="albums-outline"
+          title={t('entries.noCollections')}
+          body={t('entries.noCollectionsBody')}>
+          <Button
+            variant="filled"
+            icon="add"
+            label={t('collections.new')}
+            onPress={() => router.push('/collection/new')}
+          />
+        </EmptyState>
       ) : (
         <AssignForm
           entry={data.entry}
@@ -64,6 +77,7 @@ function AssignForm({
   const c = useThemeColors();
   const { t } = useTranslation();
   const { entries } = useCatalogServices();
+  const toast = useToast();
   const current = entry.placement.kind === 'assigned' ? entry.placement : undefined;
 
   // Archived categories are not offered, except the one the entry already has (O-025).
@@ -82,6 +96,8 @@ function AssignForm({
     setError(null);
     try {
       await entries.update(entry.id, { placement: assignedTo(collectionId, categoryId) });
+      const name = collections.find((item) => item.id === collectionId)?.name ?? '';
+      toast.show(t('entries.assignedToast', { name }));
       router.back();
     } catch (caught) {
       setError(errorMessage(caught, t));
@@ -119,37 +135,27 @@ function AssignForm({
           {error}
         </Text>
       ) : null}
-      <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
+      <Button variant="filled" stretch label={t('common.save')} onPress={save} busy={saving} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   content: {
     padding: spacing.md,
     gap: spacing.lg,
   },
   group: {
     gap: spacing.xs,
-    alignItems: 'flex-start',
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.label,
   },
   hint: {
-    fontSize: 14,
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
+    ...typography.caption,
   },
   error: {
-    fontSize: 15,
+    ...typography.caption,
     fontWeight: '600',
   },
 });

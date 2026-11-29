@@ -3,14 +3,18 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Disclosure } from '@/components/disclosure';
 import { OptionGroup } from '@/components/option-group';
+import { EmptyState, ErrorState, LoadingState } from '@/components/screen-states';
 import { TextField } from '@/components/text-field';
+import { useToast } from '@/components/toast';
+import { useDiscardGuard } from '@/components/use-discard-guard';
 import type { Category } from '@/domain/catalog';
 import { resolveStatus, type Entry } from '@/domain/entries';
 import { assignedTo } from '@/domain/entry-placement';
 import { DomainError } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
-import { spacing } from '@/design-system/tokens';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
@@ -24,14 +28,14 @@ import { LinksEditor, TagsEditor } from './links-tags-fields';
 import { TemplateFields, type TemplateValues } from './template-fields';
 
 /**
- * Create an entry in a collection, or edit one when `id` is given (FR-040 to FR-047). The fields
- * after the category follow its template (O-022). Inbox entries keep their placement here;
- * assigning them is the Inbox flow's job.
+ * Create an entry in a collection, or edit one when `id` is given (FR-040 to FR-047). Order:
+ * title, category, the fields its template offers (O-022), description, then links and tags
+ * behind "Links and tags" (open when the entry has some). Save sits in the header, above the
+ * keyboard. Inbox entries keep their placement here; assigning them is the Inbox flow's job.
  */
 export function EntryFormScreen({ id, collectionId }: { id?: string; collectionId?: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
-  const { data } = useCatalogData(async ({ entries, categories }) => ({
+  const { data, failed, reload } = useCatalogData(async ({ entries, categories }) => ({
     entry: id ? await entries.get(id) : undefined,
     links: id ? (await entries.links(id)).map((link) => link.url) : [],
     tags: id ? (await entries.tags(id)).map((tag) => tag.name) : [],
@@ -44,9 +48,13 @@ export function EntryFormScreen({ id, collectionId }: { id?: string; collectionI
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        failed ? (
+          <ErrorState onRetry={reload} />
+        ) : (
+          <LoadingState />
+        )
       ) : missing ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
       ) : (
         <EntryForm
           entry={data.entry}
@@ -76,6 +84,7 @@ function EntryForm({
   const c = useThemeColors();
   const { t, language } = useTranslation();
   const { entries } = useCatalogServices();
+  const toast = useToast();
   const { effective: defaultCurrency } = useDefaultCurrency();
 
   const isInbox = entry?.placement.kind === 'inbox';
@@ -101,10 +110,21 @@ function EntryForm({
   const [titleError, setTitleError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const guard = useDiscardGuard(touched && !saving);
+
+  /** Wraps a setter so any edit marks the form as changed (for the discard guard). */
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      setTouched(true);
+      set(value);
+    };
 
   // O-021: another template gets its default status; back to the original restores the status.
   const changeCategory = (next: string) => {
     const nextTemplate = templateOf(next);
+    setTouched(true);
     setCategoryId(next);
     if (nextTemplate === template) return;
     setValues((current) => ({
@@ -130,7 +150,10 @@ function EntryForm({
     try {
       const input = { ...toEntryFields(values), placement, title, description, links, tags };
       const saved = entry ? await entries.update(entry.id, input) : await entries.create(input);
+      toast.show(entry ? t('entries.updatedToast') : t('entries.createdToast'));
+      guard.allowLeave();
       if (entry) router.back();
+      // A new entry opens on its own screen, where photos can be added.
       else router.replace(`/entry/${saved.id}`);
     } catch (error) {
       const message = errorMessage(error, t);
@@ -141,72 +164,102 @@ function EntryForm({
   };
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      <TextField
-        label={t('entries.form.title')}
-        value={title}
-        onChangeText={setTitle}
-        error={titleError}
-        maxLength={LIMITS.title}
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Button
+              variant="text"
+              icon="checkmark"
+              label={t('common.save')}
+              onPress={save}
+              busy={saving}
+            />
+          ),
+        }}
       />
-      <TextField
-        label={t('entries.form.description')}
-        value={description}
-        onChangeText={setDescription}
-        multiline
-        maxLength={LIMITS.description}
-      />
-      {isInbox ? null : (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('entries.form.category')}</Text>
-          <OptionGroup
-            accessibilityLabel={t('entries.form.category')}
-            options={offered.map((cat) => ({ value: cat.id, label: categoryName(cat, t) }))}
-            value={categoryId}
-            onChange={changeCategory}
-          />
-        </View>
-      )}
-      <TemplateFields
-        template={template}
-        values={values}
-        onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-      />
-      <LinksEditor links={links} onChange={setLinks} />
-      <TagsEditor tags={tags} onChange={setTags} />
-      {formError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {formError}
-        </Text>
-      ) : null}
-      <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
-    </ScrollView>
+      <ScrollView
+        style={{ backgroundColor: c.background }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
+        {formError ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
+            {formError}
+          </Text>
+        ) : null}
+        <TextField
+          label={t('entries.form.title')}
+          value={title}
+          onChangeText={edit(setTitle)}
+          error={titleError}
+          maxLength={LIMITS.title}
+          autoFocus={!entry}
+        />
+        {isInbox ? null : (
+          <View style={styles.group}>
+            <Text style={[styles.label, { color: c.textPrimary }]}>
+              {t('entries.form.category')}
+            </Text>
+            <OptionGroup
+              accessibilityLabel={t('entries.form.category')}
+              options={offered.map((cat) => ({ value: cat.id, label: categoryName(cat, t) }))}
+              value={categoryId}
+              onChange={changeCategory}
+            />
+          </View>
+        )}
+        <TemplateFields
+          template={template}
+          values={values}
+          onChange={(patch) => {
+            setTouched(true);
+            setValues((current) => ({ ...current, ...patch }));
+          }}
+        />
+        <TextField
+          label={t('entries.form.description')}
+          value={description}
+          onChangeText={edit(setDescription)}
+          multiline
+          maxLength={LIMITS.description}
+        />
+        <Disclosure
+          label={t('entries.form.linksAndTags')}
+          summary={
+            links.length + tags.length > 0
+              ? t('entries.form.linksAndTagsCount', { links: links.length, tags: tags.length })
+              : undefined
+          }
+          initiallyOpen={links.length + tags.length > 0}>
+          <LinksEditor links={links} onChange={edit(setLinks)} />
+          <TagsEditor tags={tags} onChange={edit(setTags)} />
+        </Disclosure>
+        <Button
+          variant="filled"
+          stretch
+          label={t('common.save')}
+          accessibilityLabel={t('entries.form.saveBottom')}
+          onPress={save}
+          busy={saving}
+        />
+      </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   content: {
     padding: spacing.md,
     gap: spacing.lg,
   },
   group: {
     gap: spacing.xs,
-    alignItems: 'flex-start',
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
+    ...typography.label,
   },
   error: {
-    fontSize: 15,
+    ...typography.caption,
     fontWeight: '600',
   },
 });

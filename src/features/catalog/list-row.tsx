@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/design-system/icons';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 
 /**
- * One row in a collection, type, or category list: icon, title, optional subtitle and badges,
- * an optional decorative accent swatch, and trailing controls. Pressing the row opens it.
+ * One row in a collection, entry, type, or category list: icon, title, optional subtitle and
+ * badges, an optional decorative accent swatch, and trailing controls (for example a task
+ * checkbox). Pressing the row opens it.
  */
 export function ListRow({
   icon,
@@ -17,6 +18,7 @@ export function ListRow({
   accent,
   onPress,
   trailing,
+  done = false,
 }: {
   icon: IconName;
   title: string;
@@ -25,6 +27,8 @@ export function ListRow({
   accent?: string | null;
   onPress: () => void;
   trailing?: ReactNode;
+  /** Finished items (for example a completed task): the title is struck through; a badge says why. */
+  done?: boolean;
 }) {
   const c = useThemeColors();
   const details = [subtitle, ...badges].filter(Boolean).join(', ');
@@ -35,14 +39,19 @@ export function ListRow({
         accessibilityRole="button"
         accessibilityLabel={details ? `${title}, ${details}` : title}
         onPress={onPress}
+        android_ripple={{ color: c.highlight }}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <Icon name={icon} color={c.primary} />
         <View style={styles.text}>
-          <Text style={[styles.title, { color: c.textPrimary }]} numberOfLines={2}>
+          <Text
+            style={[styles.title, { color: c.textPrimary }, done && styles.done]}
+            numberOfLines={2}>
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: c.textSecondary }]}>{subtitle}</Text>
+            <Text style={[styles.subtitle, { color: c.textSecondary }]} numberOfLines={2}>
+              {subtitle}
+            </Text>
           ) : null}
           {badges.length > 0 ? (
             <View style={styles.badges}>
@@ -59,6 +68,7 @@ export function ListRow({
         {accent ? (
           <View style={[styles.swatch, { backgroundColor: accent, borderColor: c.border }]} />
         ) : null}
+        {trailing ? null : <Icon name="chevron-forward" size={18} color={c.textSecondary} />}
       </Pressable>
       {trailing}
     </View>
@@ -69,31 +79,36 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: radius.md,
     paddingRight: spacing.xs,
+    overflow: 'hidden',
   },
   main: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.85,
   },
   text: {
     flex: 1,
     gap: 2,
   },
+  // Struck through, not faded, so the text keeps its contrast.
+  done: {
+    textDecorationLine: 'line-through',
+  },
   title: {
-    fontSize: 17,
-    fontWeight: '600',
+    ...typography.bodyStrong,
   },
   subtitle: {
-    fontSize: 14,
+    ...typography.caption,
   },
   badges: {
     flexDirection: 'row',
@@ -103,9 +118,10 @@ const styles = StyleSheet.create({
   },
   badge: {
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: '600',
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: 6,
     paddingVertical: 1,
   },

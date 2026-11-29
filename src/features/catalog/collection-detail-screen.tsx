@@ -2,12 +2,18 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/button';
+import { IconButton } from '@/components/icon-button';
+import { EmptyState, ErrorState, LoadingState, SectionHeader } from '@/components/screen-states';
+import { useToast } from '@/components/toast';
+import type { Category } from '@/domain/catalog';
 import type { Entry } from '@/domain/entries';
 import { Icon } from '@/design-system/icons';
-import { spacing } from '@/design-system/tokens';
+import { animateNextLayout, useReducedMotion } from '@/design-system/motion';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
-import { entryBadges } from '@/features/entries/entry-display';
+import { entryBadges, taskCompletion } from '@/features/entries/entry-display';
 import { categoryName, collectionTypeName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
 
@@ -16,14 +22,21 @@ import { useCatalogData, useCatalogServices } from './catalog-services';
 import { errorMessage } from './error-message';
 import { ListRow } from './list-row';
 
-/** One collection: its details, actions, and entries (FR-010, FR-016, FR-040). */
+/**
+ * One collection (FR-010, FR-016, FR-040). Adding an entry is the main action. Edit is in the
+ * header; archive and delete are under "More", with delete set apart and confirmed. Tasks can be
+ * completed from the list, with Undo.
+ */
 export function CollectionDetailScreen({ id }: { id: string }) {
   const c = useThemeColors();
   const { t } = useTranslation();
-  const { collections, photos } = useCatalogServices();
+  const toast = useToast();
+  const reduced = useReducedMotion();
+  const { collections, entries, photos } = useCatalogServices();
   const [actionError, setActionError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const { data, reload } = useCatalogData(
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { data, failed, reload } = useCatalogData(
     async ({ collections, collectionTypes, entries, categories }) => {
       const collection = await collections.get(id);
       return {
@@ -36,13 +49,13 @@ export function CollectionDetailScreen({ id }: { id: string }) {
     },
   );
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return failed ? <ErrorState onRetry={reload} /> : <LoadingState />;
   const { collection, type, categories } = data;
   if (!collection) {
     return (
-      <View style={[styles.fill, { backgroundColor: c.background }]}>
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
-      </View>
+      <EmptyState icon="help-circle-outline" title={t('errors.not-found')}>
+        <Button label={t('common.goBack')} onPress={() => router.back()} />
+      </EmptyState>
     );
   }
 
@@ -54,11 +67,20 @@ export function CollectionDetailScreen({ id }: { id: string }) {
       setActionError(errorMessage(error, t));
     }
   };
-
-  const toggleArchived = () =>
+  const change = (action: () => Promise<unknown>) =>
     run(async () => {
-      await collections.setArchived(collection.id, !collection.archivedAt);
+      await action();
+      animateNextLayout(reduced);
       reload();
+    });
+
+  const setArchived = (archived: boolean) =>
+    change(async () => {
+      await collections.setArchived(collection.id, archived);
+      toast.show(
+        archived ? t('collections.archivedToast') : t('collections.restoredToast'),
+        archived ? { label: t('common.undo'), onPress: () => setArchived(false) } : undefined,
+      );
     });
 
   const confirmDelete = () =>
@@ -75,6 +97,7 @@ export function CollectionDetailScreen({ id }: { id: string }) {
             onPress: () =>
               run(async () => {
                 await photos.deleteCollection(collection.id);
+                toast.show(t('collections.deletedToast', { name: collection.name }));
                 router.back();
               }),
           },
@@ -82,9 +105,28 @@ export function CollectionDetailScreen({ id }: { id: string }) {
       );
     });
 
+  const toggleTask = (entry: Entry, category: Category | undefined) => {
+    const task = taskCompletion(entry, category?.templateKey ?? null);
+    if (!task) return;
+    const previous = entry.status;
+    change(async () => {
+      await entries.update(entry.id, { status: task.next });
+      toast.show(
+        task.done
+          ? t('entries.reopenedToast')
+          : t('entries.completedToast', { title: entry.title }),
+        {
+          label: t('common.undo'),
+          onPress: () => change(() => entries.update(entry.id, { status: previous })),
+        },
+      );
+    });
+  };
+
   const entryRow = (entry: Entry) => {
     const category =
       entry.placement.kind === 'assigned' ? categories.get(entry.placement.categoryId) : undefined;
+    const task = taskCompletion(entry, category?.templateKey ?? null);
     return (
       <ListRow
         key={entry.id}
@@ -92,115 +134,191 @@ export function CollectionDetailScreen({ id }: { id: string }) {
         title={entry.title}
         subtitle={category ? categoryName(category, t) : undefined}
         badges={entryBadges(entry, t)}
+        done={task?.done ?? false}
         onPress={() => router.push(`/entry/${entry.id}`)}
+        trailing={
+          task ? (
+            <IconButton
+              role="checkbox"
+              icon={task.done ? 'checkbox' : 'square-outline'}
+              selected={task.done}
+              label={t('entries.completeCheckbox', { title: entry.title })}
+              onPress={() => toggleTask(entry, category)}
+            />
+          ) : undefined
+        }
       />
     );
   };
 
   const accent = collectionAccent(collection, type);
+  const archived = Boolean(collection.archivedAt);
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: collection.name }} />
-      <View style={styles.header}>
-        <Icon name={collectionIcon(collection, type)} size={32} color={c.primary} />
-        <View style={styles.headerText}>
-          <Text accessibilityRole="header" style={[styles.name, { color: c.textPrimary }]}>
-            {collection.name}
-          </Text>
-          {type ? (
-            <Text style={[styles.type, { color: c.textSecondary }]}>
-              {collectionTypeName(type, t)}
+    <>
+      <Stack.Screen
+        options={{
+          title: collection.name,
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <IconButton
+                icon="create-outline"
+                label={t('common.edit')}
+                onPress={() => router.push(`/collection/${collection.id}/edit`)}
+              />
+              <IconButton
+                icon="ellipsis-vertical"
+                label={t('common.moreActions')}
+                onPress={() => setMenuOpen(true)}
+              />
+            </View>
+          ),
+        }}
+      />
+      <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View style={[styles.badge, { backgroundColor: c.surface }]}>
+            <Icon name={collectionIcon(collection, type)} size={28} color={c.primary} />
+          </View>
+          <View style={styles.headerText}>
+            <Text accessibilityRole="header" style={[styles.name, { color: c.textPrimary }]}>
+              {collection.name}
             </Text>
+            {type ? (
+              <Text style={[styles.type, { color: c.textSecondary }]}>
+                {collectionTypeName(type, t)}
+              </Text>
+            ) : null}
+          </View>
+          {accent ? (
+            <View style={[styles.swatch, { backgroundColor: accent, borderColor: c.border }]} />
           ) : null}
         </View>
-        {accent ? (
-          <View style={[styles.swatch, { backgroundColor: accent, borderColor: c.border }]} />
+
+        {archived ? (
+          <View style={[styles.notice, { borderColor: c.primary }]}>
+            <Icon name="archive-outline" size={20} color={c.primary} />
+            <Text style={[styles.noticeText, { color: c.textPrimary }]}>
+              {t('collections.detail.archivedNotice')}
+            </Text>
+            <Button variant="text" label={t('common.restore')} onPress={() => setArchived(false)} />
+          </View>
         ) : null}
-      </View>
+        {collection.description ? (
+          <Text style={[styles.description, { color: c.textPrimary }]}>
+            {collection.description}
+          </Text>
+        ) : null}
 
-      {collection.archivedAt ? (
-        <Text style={[styles.notice, { color: c.textPrimary, borderColor: c.primary }]}>
-          {t('collections.detail.archivedNotice')}
-        </Text>
-      ) : null}
-      {collection.description ? (
-        <Text style={[styles.description, { color: c.textPrimary }]}>{collection.description}</Text>
-      ) : null}
+        {actionError ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
+            {actionError}
+          </Text>
+        ) : null}
 
-      {actionError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {actionError}
-        </Text>
-      ) : null}
-      <View style={styles.actions}>
-        <Button
-          icon="create-outline"
-          label={t('common.edit')}
-          onPress={() => router.push(`/collection/${collection.id}/edit`)}
-        />
-        <Button
-          icon={collection.archivedAt ? 'arrow-undo-outline' : 'archive-outline'}
-          label={collection.archivedAt ? t('common.restore') : t('common.archive')}
-          onPress={toggleArchived}
-        />
-        <Button icon="trash-outline" label={t('common.delete')} onPress={confirmDelete} />
-      </View>
+        {archived ? null : (
+          <Button
+            variant="filled"
+            icon="add"
+            stretch
+            label={t('entries.new')}
+            onPress={() =>
+              router.push({ pathname: '/entry/new', params: { collectionId: collection.id } })
+            }
+          />
+        )}
 
-      <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-        {t('entries.heading')}
-      </Text>
-      {collection.archivedAt ? null : (
-        <Button
-          variant="filled"
-          icon="add"
-          label={t('entries.new')}
-          onPress={() =>
-            router.push({ pathname: '/entry/new', params: { collectionId: collection.id } })
-          }
-        />
-      )}
-      {data.entries.length === 0 ? (
-        <Text style={[styles.empty, { color: c.textSecondary }]}>{t('entries.empty')}</Text>
-      ) : (
-        <View style={styles.list}>{data.entries.map(entryRow)}</View>
-      )}
-      <Button
-        label={showArchived ? t('entries.hideArchived') : t('entries.showArchived')}
-        icon={showArchived ? 'chevron-up' : 'chevron-down'}
-        onPress={() => setShowArchived((shown) => !shown)}
+        <View style={styles.list}>
+          <SectionHeader title={t('entries.heading')} />
+          {data.entries.length === 0 ? (
+            <EmptyState
+              compact
+              icon="document-text-outline"
+              title={t('entries.emptyTitle')}
+              body={archived ? undefined : t('entries.emptyBody')}
+            />
+          ) : (
+            data.entries.map(entryRow)
+          )}
+        </View>
+
+        {showArchived ? (
+          <View style={styles.list}>
+            <SectionHeader title={t('entries.archivedHeading')} />
+            {data.archivedEntries.length === 0 ? (
+              <EmptyState compact icon="archive-outline" title={t('entries.noArchived')} />
+            ) : (
+              data.archivedEntries.map(entryRow)
+            )}
+          </View>
+        ) : null}
+        <View style={styles.quiet}>
+          <Button
+            variant="text"
+            label={showArchived ? t('entries.hideArchived') : t('entries.showArchived')}
+            icon={showArchived ? 'chevron-up' : 'archive-outline'}
+            onPress={() => {
+              animateNextLayout(reduced);
+              setShowArchived((shown) => !shown);
+            }}
+          />
+        </View>
+      </ScrollView>
+      <ActionSheet
+        visible={menuOpen}
+        title={collection.name}
+        onClose={() => setMenuOpen(false)}
+        actions={[
+          archived
+            ? {
+                label: t('common.restore'),
+                icon: 'arrow-undo-outline',
+                onPress: () => setArchived(false),
+              }
+            : {
+                label: t('common.archive'),
+                icon: 'archive-outline',
+                onPress: () => setArchived(true),
+              },
+          {
+            label: t('common.delete'),
+            icon: 'trash-outline',
+            destructive: true,
+            onPress: confirmDelete,
+          },
+        ]}
       />
-      {showArchived &&
-        (data.archivedEntries.length === 0 ? (
-          <Text style={[styles.empty, { color: c.textSecondary }]}>{t('entries.noArchived')}</Text>
-        ) : (
-          <View style={styles.list}>{data.archivedEntries.map(entryRow)}</View>
-        ))}
-    </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   content: {
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
+  },
+  headerActions: {
+    flexDirection: 'row',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
+  badge: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerText: {
     flex: 1,
   },
   name: {
-    fontSize: 24,
-    fontWeight: '700',
+    ...typography.title,
   },
   type: {
-    fontSize: 15,
+    ...typography.caption,
   },
   swatch: {
     width: 20,
@@ -209,40 +327,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   notice: {
-    fontSize: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     borderWidth: 1,
-    borderRadius: 8,
-    padding: spacing.sm,
+    borderRadius: radius.md,
+    paddingLeft: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  noticeText: {
+    ...typography.caption,
+    flex: 1,
   },
   description: {
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  heading: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: spacing.md,
-  },
-  empty: {
-    fontSize: 15,
-    textAlign: 'center',
-    marginVertical: spacing.md,
+    ...typography.body,
   },
   list: {
     gap: spacing.sm,
   },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
+  quiet: {
+    alignItems: 'flex-start',
   },
   error: {
-    fontSize: 15,
+    ...typography.caption,
     fontWeight: '600',
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
 });

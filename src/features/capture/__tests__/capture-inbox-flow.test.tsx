@@ -50,28 +50,41 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('captures to the Inbox, confirms, and lists the entry there', async () => {
+  it('captures to the Inbox in two taps, confirms with a toast, and lists it there', async () => {
     await renderApp();
 
     await capture('Synthetic thought');
 
+    // Save closes the sheet and returns to where Quick Add was pressed.
     expect(await screen.findByText('Saved to the Inbox.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(screen).toHavePathname('/');
+    await waitFor(() => expect(screen).toHavePathname('/'));
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Sort the Inbox, to sort: 1' }),
+    );
     expect(await screen.findByRole('button', { name: 'Synthetic thought' })).toBeOnTheScreen();
   });
 
-  it('captures another entry from the confirmation', async () => {
+  it('focuses the title when Quick Capture opens', async () => {
     await renderApp();
-    await capture('First thought');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Capture another' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Quick Add' }));
+    expect(await screen.findByLabelText('Title')).toHaveProp('autoFocus', true);
+  });
 
-    expect(screen.getByLabelText('Title')).toHaveDisplayValue('');
+  it('saves and stays open for the next thought', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Quick Add' }));
+    await fireEvent.changeText(await screen.findByLabelText('Title'), 'First thought');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save and add another' }));
+
+    expect(await screen.findByLabelText('Title')).toHaveDisplayValue('');
+    expect(screen).toHavePathname('/capture');
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Second thought');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved to the Inbox.')).toBeOnTheScreen();
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(
+      await screen.findByRole('button', { name: 'Sort the Inbox, to sort: 2' }),
+    ).toBeOnTheScreen();
   });
 
   it('asks for a title', async () => {
@@ -80,56 +93,75 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     expect(await screen.findByText('Enter a title.')).toBeOnTheScreen();
   });
 
+  it('asks before discarding a typed thought', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Quick Add' }));
+    await fireEvent.changeText(await screen.findByLabelText('Title'), 'Half a thought');
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Discard your changes?');
+    expect(screen).toHavePathname('/capture');
+    const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
+    await act(async () => buttons.find((button) => button.text === 'Discard')?.onPress?.());
+    await waitFor(() => expect(screen).toHavePathname('/'));
+  });
+
   it('can capture straight into a collection and category', async () => {
     await renderApp();
     await createCollection('Synthetic Home');
 
     await capture('Synthetic leak', async () => {
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Choose where to save (optional), Inbox' }),
+      );
       await fireEvent.press(radio('Synthetic Home'));
       await fireEvent.press(radio('Tasks & Repairs'));
     });
 
     expect(await screen.findByText('Saved to Synthetic Home.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(await screen.findByRole('button', { name: 'Inbox, Entries: 0' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Inbox, Nothing to sort' })).toBeOnTheScreen();
   });
 
   it('assigns an Inbox entry, then moves it back (FR-032, FR-033, O-021)', async () => {
     await renderApp();
     await createCollection('Synthetic Home');
     await capture('Synthetic lamp');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox, Entries: 1' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox, To sort: 1' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Synthetic lamp' }));
     expect(await screen.findByText('Inbox')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Assign' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Assign to a collection' }));
     await fireEvent.press(await screen.findByRole('radio', { name: 'Wishlist' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Synthetic Home · Wishlist')).toBeOnTheScreen();
+    expect(screen.getByText('Moved to Synthetic Home.')).toBeOnTheScreen();
     expect(radio('Saved')).toBeSelected();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Move to Inbox' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Move to Inbox' }));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
     buttons.find((button) => button.text === 'Move to Inbox')?.onPress?.();
 
-    expect(await screen.findByRole('button', { name: 'Assign' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Assign to a collection' })).toBeOnTheScreen();
     expect(screen.queryByRole('radiogroup', { name: 'Status' })).toBeNull();
   });
 
-  it('asks for a collection before assigning when there is none', async () => {
+  it('offers to create a collection before assigning when there is none', async () => {
     await renderApp();
     await capture('Synthetic idea');
-    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Sort the Inbox, to sort: 1' }),
+    );
     await fireEvent.press(await screen.findByRole('button', { name: 'Synthetic idea' }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Assign' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Assign to a collection' }));
 
     expect(await screen.findByText('Create a collection first.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'New collection' })).toBeOnTheScreen();
   });
 });
 

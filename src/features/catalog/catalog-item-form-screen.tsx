@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { OptionGroup } from '@/components/option-group';
+import { EmptyState, ErrorState, LoadingState } from '@/components/screen-states';
 import { TextField } from '@/components/text-field';
 import {
   TEMPLATE_KEYS,
@@ -30,9 +31,8 @@ type Item = { kind: 'type'; value: CollectionType } | { kind: 'category'; value:
  * Built-ins keep their name; their icon and color can change, and they can be archived.
  */
 export function CatalogItemFormScreen({ kind, id }: { kind: CatalogKind; id?: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
-  const { data } = useCatalogData(async ({ collectionTypes, categories }) => {
+  const { data, failed, reload } = useCatalogData(async ({ collectionTypes, categories }) => {
     if (!id) return { item: undefined };
     const item: Item | undefined =
       kind === 'type'
@@ -50,9 +50,13 @@ export function CatalogItemFormScreen({ kind, id }: { kind: CatalogKind; id?: st
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        failed ? (
+          <ErrorState onRetry={reload} />
+        ) : (
+          <LoadingState />
+        )
       ) : id && !data.item ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
       ) : (
         <CatalogItemForm kind={kind} item={data.item} />
       )}

@@ -1,13 +1,16 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { Icon, type IconName } from '@/design-system/icons';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing, TOUCH_TARGET, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 
+export type ButtonVariant = 'filled' | 'outline' | 'text';
+
 /**
- * Text button, at least 48 dp tall. `filled` is the main action on a screen; `outline` the
- * others. Both use `primary` (O-042); destructive actions are marked by their label and a
- * confirmation, not by color.
+ * Text button, at least 48 dp tall. One `filled` button per screen marks its main action;
+ * `outline` is for secondary actions and `text` for quiet ones (toggles, links, "see all").
+ * All use `primary` (O-042). Destructive actions are marked by their label, an icon, their
+ * separate place, and a confirmation, never by color alone.
  */
 export function Button({
   label,
@@ -15,33 +18,47 @@ export function Button({
   variant = 'outline',
   icon,
   disabled = false,
+  busy = false,
   accessibilityLabel,
+  stretch = false,
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'filled' | 'outline';
+  variant?: ButtonVariant;
   icon?: IconName;
   disabled?: boolean;
+  /** Shows a spinner and blocks presses while an action runs (no double submission). */
+  busy?: boolean;
   accessibilityLabel?: string;
+  /** Fills the available width. */
+  stretch?: boolean;
 }) {
   const c = useThemeColors();
   const filled = variant === 'filled';
   const foreground = filled ? c.onPrimary : c.primary;
+  const inactive = disabled || busy;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
       onPress={onPress}
+      android_ripple={{ color: filled ? c.highlight : c.surface, foreground: true }}
       style={({ pressed }) => [
         styles.button,
-        { borderColor: c.primary },
+        variant === 'text' ? styles.text : { borderColor: c.primary },
         filled && { backgroundColor: c.primary },
-        (pressed || disabled) && styles.dimmed,
+        stretch && styles.stretch,
+        inactive && styles.dimmed,
+        pressed && styles.pressed,
       ]}>
-      {icon && <Icon name={icon} size={20} color={foreground} />}
+      {busy ? (
+        <ActivityIndicator size="small" color={foreground} />
+      ) : icon ? (
+        <Icon name={icon} size={20} color={foreground} />
+      ) : null}
       <Text style={[styles.label, { color: foreground }]}>{label}</Text>
     </Pressable>
   );
@@ -49,21 +66,33 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
-    minWidth: 48,
+    minHeight: TOUCH_TARGET,
+    minWidth: TOUCH_TARGET,
     paddingHorizontal: spacing.md,
     borderWidth: 2,
-    borderRadius: 24,
+    borderRadius: radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+    overflow: 'hidden',
+  },
+  text: {
+    borderWidth: 0,
+    paddingHorizontal: spacing.sm,
+  },
+  stretch: {
+    alignSelf: 'stretch',
   },
   dimmed: {
-    opacity: 0.6,
+    opacity: 0.5,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.label,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

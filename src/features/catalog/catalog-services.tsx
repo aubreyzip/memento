@@ -71,16 +71,26 @@ export function useCatalogServices(): CatalogServices {
 /**
  * Loads data whenever the screen gains focus, so lists are fresh after returning from a form.
  * `load` receives the services; `reload` re-runs it after a change made on the same screen.
+ * `failed` is true when the last load threw, so the screen can offer a retry instead of staying
+ * blank; data from an earlier successful load is kept meanwhile.
  */
 export function useCatalogData<T>(load: (services: CatalogServices) => Promise<T>) {
   const services = useCatalogServices();
   const [data, setData] = useState<T | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       let current = true;
-      load(services).then((next) => current && setData(next));
+      load(services).then(
+        (next) => {
+          if (!current) return;
+          setData(next);
+          setFailed(false);
+        },
+        () => current && setFailed(true),
+      );
       return () => {
         current = false;
       };
@@ -89,5 +99,5 @@ export function useCatalogData<T>(load: (services: CatalogServices) => Promise<T
     }, [services, version]),
   );
 
-  return { data, reload: () => setVersion((v) => v + 1) };
+  return { data, failed, reload: () => setVersion((v) => v + 1) };
 }

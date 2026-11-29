@@ -97,3 +97,38 @@ export const spacing = {
   lg: 24,
   xl: 32,
 } as const;
+
+/** Corner radii: `sm` for inputs and chips' inner parts, `md` for rows and cards, `pill` for buttons. */
+export const radius = {
+  sm: 8,
+  md: 12,
+  lg: 20,
+  pill: 999,
+} as const;
+
+/**
+ * Type scale (platform font, O-003). Sizes are in scalable pixels, so they follow the system font
+ * size. Use these instead of ad-hoc `fontSize` values; each role has one size and weight.
+ */
+export const typography = {
+  /** Screen-level heading inside content (collection or entry name). */
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
+  /** Section heading. */
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  /** Row titles and emphasized body text. */
+  bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
+  /** Field labels and button labels. */
+  label: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  /** Secondary lines, hints, badges. */
+  caption: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+} as const;
+
+/** Minimum touch target (Android guidance, 48 dp). */
+export const TOUCH_TARGET = 48;
+
+/** Motion durations in milliseconds. Short, so motion never delays the next action. */
+export const motion = {
+  fast: 120,
+  normal: 200,
+} as const;

@@ -2,9 +2,11 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { ToastProvider } from '@/components/toast';
 import { startDatabase } from '@/database/bootstrap/start-database';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { AppearanceProvider, useAppearance } from '@/design-system/appearance-provider';
+import { useReducedMotion } from '@/design-system/motion';
 import {
   CatalogServicesProvider,
   createCatalogServices,
@@ -76,7 +78,9 @@ function App({ db }: { db: ClosableSqlDatabase }) {
         <CurrencySettingProvider controller={services.currency}>
           <CatalogServicesProvider services={services.catalog}>
             <NavigationTheme>
-              <RootStack />
+              <ToastProvider>
+                <RootStack />
+              </ToastProvider>
             </NavigationTheme>
           </CatalogServicesProvider>
         </CurrencySettingProvider>
@@ -85,13 +89,25 @@ function App({ db }: { db: ClosableSqlDatabase }) {
   );
 }
 
-/** Primary areas live in `(tabs)`; Quick Capture opens as a modal over any of them (SDD §7.1). */
+/**
+ * Primary areas live in `(tabs)`; Quick Capture opens as a modal over any of them (SDD §7.1).
+ * Screens slide in from the side and Quick Capture rises from the bottom, matching where each
+ * comes from; with reduced motion they appear without animation (O-060).
+ */
 function RootStack() {
   const { t } = useTranslation();
+  const reduced = useReducedMotion();
   return (
-    <Stack>
+    <Stack screenOptions={{ animation: reduced ? 'none' : 'slide_from_right' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="capture" options={{ presentation: 'modal', title: t('capture.title') }} />
+      <Stack.Screen
+        name="capture"
+        options={{
+          presentation: 'modal',
+          title: t('capture.title'),
+          animation: reduced ? 'none' : 'slide_from_bottom',
+        }}
+      />
       <Stack.Screen name="catalog/index" options={{ title: t('catalog.title') }} />
       <Stack.Screen name="inbox" options={{ title: t('inbox.title') }} />
     </Stack>

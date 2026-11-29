@@ -1,7 +1,9 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { spacing } from '@/design-system/tokens';
+import { SectionHeader } from '@/components/screen-states';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
+import { QUICK_ADD_CLEARANCE, QuickAddButton } from '@/features/capture/quick-add-button';
 import { useTranslation } from '@/localization/localization-provider';
 
 import { AppearancePicker } from './appearance-picker';
@@ -14,41 +16,42 @@ export function SettingsScreen() {
   const { t } = useTranslation();
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-          {t('settings.appearance.label')}
-        </Text>
-        <AppearancePicker />
-      </View>
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-          {t('settings.language.label')}
-        </Text>
-        <LanguagePicker />
-      </View>
-      <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-          {t('settings.currency.label')}
-        </Text>
-        <Text style={{ color: c.textSecondary }}>{t('settings.currency.hint')}</Text>
-        <CurrencyPicker />
-      </View>
-    </ScrollView>
+    <View style={[styles.fill, { backgroundColor: c.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.appearance.label')} />
+          <AppearancePicker />
+        </View>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.language.label')} />
+          <LanguagePicker />
+        </View>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.currency.label')} />
+          <Text style={[styles.hint, { color: c.textSecondary }]}>
+            {t('settings.currency.hint')}
+          </Text>
+          <CurrencyPicker />
+        </View>
+      </ScrollView>
+      <QuickAddButton />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   content: {
-    padding: spacing.lg,
+    padding: spacing.md,
+    paddingBottom: QUICK_ADD_CLEARANCE,
     gap: spacing.xl,
   },
   section: {
-    gap: spacing.md,
-    alignItems: 'flex-start',
+    gap: spacing.sm,
   },
-  heading: {
-    fontSize: 18,
-    fontWeight: '600',
+  hint: {
+    ...typography.caption,
   },
 });

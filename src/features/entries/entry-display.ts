@@ -2,6 +2,7 @@ import type { TemplateKey } from '@/domain/catalog';
 import { nextOccurrence } from '@/domain/dates';
 import type { Entry } from '@/domain/entries';
 import type { EntryStatus, Priority } from '@/domain/entry-templates';
+import type { IconName } from '@/design-system/icons';
 import type { SupportedLanguage } from '@/domain/settings';
 import type { Translate } from '@/localization/i18n';
 
@@ -22,20 +23,38 @@ export function entryBadges(entry: Entry, t: Translate): string[] {
 }
 
 /**
- * The entry's stored field values as readable lines, whatever its template, so values kept
- * after a template change stay visible (O-022). `today` is the device's `YYYY-MM-DD`.
+ * A task's completion for the list checkbox: only TASK entries have one (O-021 status set).
+ * Unchecking a completed task returns it to "To do".
  */
-export function entryDetailLines(
+export function taskCompletion(
+  entry: Entry,
+  template: TemplateKey | null,
+): { done: boolean; next: EntryStatus } | null {
+  if (template !== 'TASK' || !entry.status) return null;
+  const done = entry.status === 'COMPLETED';
+  return { done, next: done ? 'TODO' : 'COMPLETED' };
+}
+
+/** One stored value on the entry screen: an icon, a short label, and the formatted value. */
+export type DetailItem = {
+  key: 'priority' | 'date' | 'repeats' | 'next' | 'price' | 'location';
+  icon: IconName;
+  label: string;
+  value: string;
+};
+
+/**
+ * The entry's stored field values, whatever its template, so values kept after a template
+ * change stay visible (O-022). `today` is the device's `YYYY-MM-DD`.
+ */
+export function entryDetailItems(
   entry: Entry,
   template: TemplateKey | null,
   t: Translate,
   language: SupportedLanguage,
   today: string,
-): string[] {
-  const lines: string[] = [];
-  if (entry.priority) {
-    lines.push(t('entries.detail.priority', { value: priorityLabel(entry.priority, t) }));
-  }
+): DetailItem[] {
+  const items: DetailItem[] = [];
   if (entry.dateStart) {
     let value = formatDate(entry.dateStart, language);
     if (entry.dateEnd && entry.dateEnd !== entry.dateStart) {
@@ -45,22 +64,48 @@ export function entryDetailLines(
       value += `, ${formatTime(entry.startsAtUtc, language)}`;
       if (entry.endsAtUtc) value += ` – ${formatTime(entry.endsAtUtc, language)}`;
     }
-    lines.push(t('entries.detail.field', { label: t(dateLabelKey(template)), value }));
+    items.push({ key: 'date', icon: 'calendar-outline', label: t(dateLabelKey(template)), value });
   }
   if (entry.dateStart && entry.recurrence !== 'NONE') {
-    lines.push(t('entries.detail.repeats', { value: t(`entries.recurrence.${entry.recurrence}`) }));
+    items.push({
+      key: 'repeats',
+      icon: 'repeat-outline',
+      label: t('entries.detail.repeatsLabel'),
+      value: t(`entries.recurrence.${entry.recurrence}`),
+    });
     const next = nextOccurrence(entry.dateStart, entry.recurrence, today);
-    if (next) lines.push(t('entries.detail.next', { date: formatDate(next, language) }));
+    if (next) {
+      items.push({
+        key: 'next',
+        icon: 'arrow-forward-circle-outline',
+        label: t('entries.detail.nextLabel'),
+        value: formatDate(next, language),
+      });
+    }
+  }
+  if (entry.priority) {
+    items.push({
+      key: 'priority',
+      icon: 'flag-outline',
+      label: t('entries.form.priority'),
+      value: priorityLabel(entry.priority, t),
+    });
   }
   if (entry.priceMinor !== null && entry.currencyCode) {
-    lines.push(
-      t('entries.detail.price', {
-        value: formatPrice(entry.priceMinor, entry.currencyCode, language),
-      }),
-    );
+    items.push({
+      key: 'price',
+      icon: 'pricetag-outline',
+      label: t('entries.detail.priceLabel'),
+      value: formatPrice(entry.priceMinor, entry.currencyCode, language),
+    });
   }
   if (entry.locationText) {
-    lines.push(t('entries.detail.location', { value: entry.locationText }));
+    items.push({
+      key: 'location',
+      icon: 'location-outline',
+      label: t('entries.detail.locationLabel'),
+      value: entry.locationText,
+    });
   }
-  return lines;
+  return items;
 }

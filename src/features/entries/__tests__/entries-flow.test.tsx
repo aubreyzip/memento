@@ -87,7 +87,7 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     expect(await screen.findByRole('header', { name: 'Synthetic tap' })).toBeOnTheScreen();
     expect(screen.getByText('Synthetic Home · Tasks & Repairs')).toBeOnTheScreen();
     expect(radio('To do')).toBeSelected();
-    expect(screen.getByText('Priority: High')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Priority: High')).toBeOnTheScreen();
 
     await act(() => router.back());
     expect(
@@ -124,17 +124,19 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('header', { name: 'Synthetic desk lamp' })).toBeOnTheScreen();
-    expect(screen.getByText('Priority: Low')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Priority: Low')).toBeOnTheScreen();
   });
 
   it('archives an entry out of the list and shows it among archived entries (O-025)', async () => {
     await createEntry('Synthetic lamp');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Archive' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('This entry is archived.')).toBeOnTheScreen();
+    expect(screen.getByText('Entry archived.')).toBeOnTheScreen();
 
     await act(() => router.back());
-    expect(await screen.findByText('No entries yet.')).toBeOnTheScreen();
+    expect(await screen.findByText('No entries yet')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Show archived entries' }));
     expect(
       screen.getByRole('button', { name: 'Synthetic lamp, Wishlist, Saved' }),
@@ -144,12 +146,14 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
   it('asks before deleting an entry', async () => {
     await createEntry('Synthetic lamp');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[1]).toContain('"Synthetic lamp"');
 
     confirmAlert('Delete');
-    expect(await screen.findByText('No entries yet.')).toBeOnTheScreen();
+    expect(await screen.findByText('No entries yet')).toBeOnTheScreen();
+    expect(screen.getByText('Entry deleted.')).toBeOnTheScreen();
   });
 
   it('sets a due date that repeats monthly (O-024)', async () => {
@@ -162,9 +166,9 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await fireEvent.press(await screen.findByRole('radio', { name: 'Monthly' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Due date: Jan 31, 2099')).toBeOnTheScreen();
-    expect(screen.getByText('Repeats: Monthly')).toBeOnTheScreen();
-    expect(screen.getByText('Next: Jan 31, 2099')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Due date: Jan 31, 2099')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Repeats: Monthly')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Next: Jan 31, 2099')).toBeOnTheScreen();
   });
 
   it('saves an event with a date range, times, price, and location', async () => {
@@ -189,10 +193,10 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(
-      await screen.findByText(/^Date: Jun 10, 2099 – Jun 12, 2099, 10:00\sAM – 12:30\sPM$/),
+      await screen.findByLabelText(/^Date: Jun 10, 2099 – Jun 12, 2099, 10:00\sAM – 12:30\sPM$/),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Price: €1,250.50')).toBeOnTheScreen();
-    expect(screen.getByText('Location: Synthetic hall')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Price: €1,250.50')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Location: Synthetic hall')).toBeOnTheScreen();
   });
 
   it('clears a date together with its repeat', async () => {
@@ -223,6 +227,8 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await openNewEntryForm();
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Synthetic gift');
 
+    // Links and tags are optional details, behind one toggle.
+    await fireEvent.press(screen.getByRole('button', { name: 'Links and tags' }));
     await fireEvent.changeText(screen.getByLabelText('Web address'), 'example.com/gift');
     await fireEvent.press(screen.getByRole('button', { name: 'Add link' }));
     expect(await screen.findByText('https://example.com/gift')).toBeOnTheScreen();
@@ -247,6 +253,7 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
   it('explains a link that is not a web address', async () => {
     await openNewEntryForm();
 
+    await fireEvent.press(screen.getByRole('button', { name: 'Links and tags' }));
     await fireEvent.changeText(screen.getByLabelText('Web address'), 'ftp://example.com');
     await fireEvent.press(screen.getByRole('button', { name: 'Add link' }));
 
@@ -258,9 +265,59 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await openNewEntryForm('Synthetic Archive');
     await act(() => router.back());
 
+    await fireEvent.press(await screen.findByRole('button', { name: 'More actions' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Archive' }));
 
     expect(await screen.findByText(/This collection is archived/)).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'New entry' })).toBeNull();
+  });
+
+  it('completes a task from the collection list, with Undo (O-021)', async () => {
+    await openNewEntryForm();
+    await fireEvent.changeText(screen.getByLabelText('Title'), 'Synthetic fix');
+    await fireEvent.press(radio('Tasks & Repairs'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('header', { name: 'Synthetic fix' });
+    await act(() => router.back());
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Completed: Synthetic fix' });
+    expect(checkbox).not.toBeChecked();
+    await fireEvent.press(checkbox);
+
+    expect(
+      await screen.findByRole('button', { name: 'Synthetic fix, Tasks & Repairs, Completed' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('checkbox', { name: 'Completed: Synthetic fix' })).toBeChecked();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(
+      await screen.findByRole('button', { name: 'Synthetic fix, Tasks & Repairs, To do' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows no checkbox for entries that are not tasks', async () => {
+    await createEntry('Synthetic lamp');
+    await act(() => router.back());
+    await screen.findByRole('button', { name: 'Synthetic lamp, Wishlist, Saved' });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('asks before discarding an edited entry form', async () => {
+    await openNewEntryForm();
+    await fireEvent.changeText(screen.getByLabelText('Title'), 'Unsaved idea');
+
+    await act(() => router.back());
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Discard your changes?');
+    expect(screen).toHavePathname('/entry/new');
+    expect(screen.getByLabelText('Title')).toHaveDisplayValue('Unsaved idea');
+  });
+
+  it('leaves an untouched form without asking', async () => {
+    await openNewEntryForm();
+    await act(() => router.back());
+    await waitFor(() => expect(screen).toHavePathname(expect.stringMatching(/^\/collection\//)));
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 });

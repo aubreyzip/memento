@@ -1,4 +1,5 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 // Device primary language: English.
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
@@ -13,6 +14,10 @@ jest.mock('../../database/bootstrap/start-database', () => {
   );
   return { startDatabase: () => openEncryptedDatabase(new FakeEncryptedStorage().dependencies()) };
 });
+
+jest.mock('../../services/ids/random-uuid', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
 
 /** Renders the real route tree in src/app. */
 async function renderApp(initialUrl = '/') {
@@ -81,5 +86,47 @@ describe('navigation shell (B-008)', () => {
       expect(screen.getByLabelText(label)).toBeOnTheScreen();
     }
     expect(screen.getByRole('button', { name: 'Hızlı Ekle' })).toBeOnTheScreen();
+  });
+});
+
+describe('Home (O-060)', () => {
+  it('welcomes a first-time user with one obvious first step', async () => {
+    await renderApp();
+
+    expect(screen.getByRole('header', { name: 'Welcome to Memento' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Capture a thought' }));
+    expect(screen).toHavePathname('/capture');
+  });
+
+  it('offers creating a collection from the welcome', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Create a collection' }));
+    expect(screen).toHavePathname('/collection/new');
+  });
+
+  it('shows the Inbox status and collection shortcuts once there is data', async () => {
+    await renderApp('/collections');
+    await fireEvent.press(screen.getByRole('button', { name: 'New collection' }));
+    await fireEvent.changeText(await screen.findByLabelText('Name'), 'Synthetic Mum');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('header', { name: 'Synthetic Mum' });
+    await act(() => router.navigate('/'));
+
+    expect(await screen.findByRole('header', { name: 'Your collections' })).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Welcome to Memento' })).toBeNull();
+    expect(screen.getByText('Nothing to sort')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Synthetic Mum, Person' }));
+    expect(screen).toHavePathname(expect.stringMatching(/^\/collection\/[0-9a-f-]{36}$/));
+  });
+});
+
+describe('Search placeholder (O-060)', () => {
+  it('explains that search comes later and offers a way forward', async () => {
+    await renderApp('/search');
+
+    expect(screen.getByRole('header', { name: 'Search is on its way' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Browse collections' }));
+    expect(screen).toHavePathname('/collections');
   });
 });

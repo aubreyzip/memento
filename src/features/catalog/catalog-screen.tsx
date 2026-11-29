@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ErrorState, LoadingState } from '@/components/screen-states';
 import { Icon, type IconName } from '@/design-system/icons';
 import { spacing } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
@@ -34,12 +35,12 @@ export function CatalogScreen() {
   const { t } = useTranslation();
   const services = useCatalogServices();
   const [error, setError] = useState<string | null>(null);
-  const { data, reload } = useCatalogData(async ({ collectionTypes, categories }) => ({
+  const { data, failed, reload } = useCatalogData(async ({ collectionTypes, categories }) => ({
     types: await collectionTypes.listAll(),
     categories: await categories.listAll(),
   }));
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return failed ? <ErrorState onRetry={reload} /> : <LoadingState />;
 
   const badges = (isSystem: boolean, archivedAt: string | null, extra?: string) =>
     [

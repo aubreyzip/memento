@@ -89,18 +89,35 @@ describe('collections (FR-010, FR-013, FR-016)', () => {
     await renderApp('/collections');
     await createCollection('Synthetic Project');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Archive' }));
+    // Archive is under More actions, set apart from the main action (New entry).
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Archive' }));
     expect(await screen.findByText(/This collection is archived/)).toBeOnTheScreen();
+    expect(screen.getByText('Collection archived.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'New entry' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(screen.queryByText(/This collection is archived/)).toBeNull());
+  });
+
+  it('undoes an archive from the confirmation', async () => {
+    await renderApp('/collections');
+    await createCollection('Synthetic Garden');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Archive' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(screen.queryByText(/This collection is archived/)).toBeNull());
+    expect(await screen.findByRole('button', { name: 'New entry' })).toBeOnTheScreen();
   });
 
   it('asks before deleting and reports the entry count', async () => {
     await renderApp('/collections');
     await createCollection('Synthetic Event');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     const [title, body] = jest.mocked(Alert.alert).mock.calls.at(-1)!;

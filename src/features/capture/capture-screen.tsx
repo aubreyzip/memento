@@ -3,13 +3,17 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Disclosure } from '@/components/disclosure';
 import { OptionGroup } from '@/components/option-group';
+import { ErrorState, LoadingState } from '@/components/screen-states';
 import { TextField } from '@/components/text-field';
+import { useToast } from '@/components/toast';
+import { useDiscardGuard } from '@/components/use-discard-guard';
 import type { Category, Collection } from '@/domain/catalog';
 import { assignedTo, INBOX } from '@/domain/entry-placement';
 import { DomainError } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
-import { spacing } from '@/design-system/tokens';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
@@ -20,17 +24,18 @@ import { useTranslation } from '@/localization/localization-provider';
 const INBOX_CHOICE = 'inbox';
 
 /**
- * Quick Capture (UC-05, FR-030): a title, an optional description, and optionally a collection
- * and category. Without a choice the entry goes to the Inbox, unsorted (B-007).
+ * Quick Capture (UC-05, FR-030): write first, organize later. The title is focused on open;
+ * Save files the entry in the Inbox (B-007) unless a place was chosen under the optional
+ * "Choose where to save" step. Save closes the sheet and confirms with a toast; "Save and add
+ * another" keeps it open for the next thought.
  */
 export function CaptureScreen() {
-  const c = useThemeColors();
-  const { data } = useCatalogData(async ({ collections, categories }) => ({
+  const { data, failed, reload } = useCatalogData(async ({ collections, categories }) => ({
     collections: await collections.list({ archived: false }),
     categories: (await categories.listAll()).filter((category) => !category.archivedAt),
   }));
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return failed ? <ErrorState onRetry={reload} /> : <LoadingState />;
   return <CaptureForm collections={data.collections} categories={data.categories} />;
 }
 
@@ -44,6 +49,7 @@ function CaptureForm({
   const c = useThemeColors();
   const { t } = useTranslation();
   const { entries } = useCatalogServices();
+  const toast = useToast();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -52,61 +58,65 @@ function CaptureForm({
   const [titleError, setTitleError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
+  // Remounts the title field after "Save and add another", so it takes focus again.
+  const [round, setRound] = useState(0);
 
-  const reset = () => {
-    setTitle('');
-    setDescription('');
-    setSaved(null);
-  };
+  const dirty = title.trim() !== '' || description.trim() !== '';
+  const guard = useDiscardGuard(dirty && !saving);
 
-  const save = async () => {
+  const collection = collections.find((item) => item.id === destination);
+  const placeName = collection?.name ?? t('inbox.title');
+
+  const save = async (another: boolean) => {
     setSaving(true);
     setTitleError(null);
     setFormError(null);
     try {
-      const placement = destination === INBOX_CHOICE ? INBOX : assignedTo(destination, categoryId);
+      const placement = collection ? assignedTo(collection.id, categoryId) : INBOX;
       await entries.create({ placement, title, description });
-      const collection = collections.find((item) => item.id === destination);
-      setSaved(
-        collection
-          ? t('capture.savedCollection', { name: collection.name })
-          : t('capture.savedInbox'),
-      );
+      const message = collection
+        ? t('capture.savedCollection', { name: collection.name })
+        : t('capture.savedInbox');
+      toast.show(message);
+      if (another) {
+        setTitle('');
+        setDescription('');
+        setLastSaved(message);
+        setRound((current) => current + 1);
+        setSaving(false);
+      } else {
+        guard.allowLeave();
+        router.back();
+      }
     } catch (error) {
       const message = errorMessage(error, t);
       if (error instanceof DomainError && error.code.startsWith('title-')) setTitleError(message);
       else setFormError(message);
-    } finally {
       setSaving(false);
     }
   };
 
-  if (saved) {
-    return (
-      <View style={[styles.fill, styles.confirmation, { backgroundColor: c.background }]}>
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={[styles.confirmationText, { color: c.textPrimary }]}>
-          {saved}
-        </Text>
-        <View style={styles.actions}>
-          <Button icon="add" label={t('capture.another')} onPress={reset} />
-          <Button variant="filled" label={t('capture.done')} onPress={() => router.back()} />
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled">
+      {lastSaved ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.saved, { color: c.textSecondary }]}>
+          {lastSaved}
+        </Text>
+      ) : null}
       <TextField
+        key={round}
         label={t('entries.form.title')}
         value={title}
         onChangeText={setTitle}
         error={titleError}
         maxLength={LIMITS.title}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={() => save(false)}
       />
       <TextField
         label={t('entries.form.description')}
@@ -116,84 +126,86 @@ function CaptureForm({
         maxLength={LIMITS.description}
       />
       {collections.length > 0 ? (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('capture.destination')}</Text>
-          <OptionGroup
-            accessibilityLabel={t('capture.destination')}
-            options={[
-              { value: INBOX_CHOICE, label: t('inbox.title') },
-              ...collections.map((collection) => ({
-                value: collection.id,
-                label: collection.name,
-              })),
-            ]}
-            value={destination}
-            onChange={setDestination}
-          />
-        </View>
-      ) : null}
-      {destination !== INBOX_CHOICE ? (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('capture.category')}</Text>
-          <OptionGroup
-            accessibilityLabel={t('capture.category')}
-            options={categories.map((category) => ({
-              value: category.id,
-              label: categoryName(category, t),
-            }))}
-            value={categoryId}
-            onChange={setCategoryId}
-          />
-        </View>
-      ) : null}
+        <Disclosure label={t('capture.chooseWhere')} summary={placeName}>
+          <View style={styles.group}>
+            <Text style={[styles.label, { color: c.textPrimary }]}>{t('capture.destination')}</Text>
+            <OptionGroup
+              accessibilityLabel={t('capture.destination')}
+              options={[
+                { value: INBOX_CHOICE, label: t('inbox.title') },
+                ...collections.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+              value={destination}
+              onChange={setDestination}
+            />
+          </View>
+          {collection ? (
+            <View style={styles.group}>
+              <Text style={[styles.label, { color: c.textPrimary }]}>{t('capture.category')}</Text>
+              <OptionGroup
+                accessibilityLabel={t('capture.category')}
+                options={categories.map((category) => ({
+                  value: category.id,
+                  label: categoryName(category, t),
+                }))}
+                value={categoryId}
+                onChange={setCategoryId}
+              />
+            </View>
+          ) : null}
+        </Disclosure>
+      ) : (
+        <Text style={[styles.hint, { color: c.textSecondary }]}>{t('capture.inboxHint')}</Text>
+      )}
       {formError ? (
         <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
           {formError}
         </Text>
       ) : null}
       <View style={styles.actions}>
-        <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
-        <Button label={t('common.cancel')} onPress={() => router.back()} />
+        <Button
+          variant="filled"
+          stretch
+          label={collection ? t('capture.saveTo', { name: placeName }) : t('common.save')}
+          accessibilityLabel={t('common.save')}
+          onPress={() => save(false)}
+          busy={saving}
+        />
+        <Button
+          stretch
+          icon="add"
+          label={t('capture.saveAndAnother')}
+          onPress={() => save(true)}
+          disabled={saving}
+        />
+        <Button variant="text" label={t('common.cancel')} onPress={() => router.back()} />
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   content: {
     padding: spacing.md,
     gap: spacing.lg,
   },
   group: {
     gap: spacing.xs,
-    alignItems: 'flex-start',
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.label,
+  },
+  hint: {
+    ...typography.caption,
+  },
+  saved: {
+    ...typography.caption,
   },
   error: {
-    fontSize: 15,
+    ...typography.caption,
     fontWeight: '600',
-  },
-  confirmation: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.lg,
-    padding: spacing.lg,
-  },
-  confirmationText: {
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
     gap: spacing.sm,
   },
 });
