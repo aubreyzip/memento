@@ -203,6 +203,31 @@ Other observation: on the startup screens (loading, recovery, error) the status-
 
 **Change (9 Nov 2026, process cuts).** O-051 changed to option (c): the pre-open snapshot was removed, and the on-device check is now `state-d-wal-recoverable`. It checks that the quarantined files open with the original key and keep the WAL-only change, not byte-identity. G3 stays **Partial** until the device run.
 
+### 7.2 Physical device run (29 November 2026)
+
+Physical phone: Xiaomi 2209116AG, Android 13, fingerprint sensor, no face unlock. Built from `main` at `dd00fcf` in a local build copy (O-050):
+- a debug build for the on-device suite;
+- a release build (signed with the debug key) for G4, G5 and G7.
+
+Synthetic data only. Afterwards the app was uninstalled, the `adb reverse` forward was removed, and the build copy was deleted. The product owner chose to skip some steps (marked below).
+
+| Gate | Result | Evidence |
+|---|---|---|
+| G1 | **Pass** | Suite (25 checks, all PASS): SQLCipher 4.17.0 community. The file (159 744 bytes) has no SQLite header, and the synthetic marker is not readable. Opening without a key or with the wrong key fails with "file is not a database". The release app reaches Home, so SQLCipher is present in the release build, since startup fails closed without it. |
+| G2 | **Pass** | Suite: `foreign_keys=1` and WAL on the keyed connection; `user_version=5`; built-ins seeded (5 types, 7 categories); rollback and commit; foreign-key and Inbox constraints enforced. |
+| G3 | **Partial** | Suite: states A–E, Start fresh, quarantine with identical bytes, quarantined file opens with the original key, and `state-d-wal-recoverable` all pass. The product owner skipped two steps: the manual walk on the real app (§7.1 style), and the recovery-screen look on a device (light/dark, status-bar style from the 9 Nov follow-up). The suite was not re-run after a reboot (also skipped). |
+| G4 | **Pass** | Suite: key round trip without authentication. Release app: Home, a collection, a Task with a date and a Note with two photos stayed readable after each change, with no recovery screen. The changes were: app restart, adding a fingerprint, removing it, removing all and re-enrolling, a reboot, and a PIN change. Face unlock was not available on this phone. |
+| G5 | **Partial** | The installed release package's flags are `HAS_CODE ALLOW_CLEAR_USER_DATA` (no `ALLOW_BACKUP`). The APK has `allowBackup="false"`, `dataExtractionRules` and `fullBackupContent`. The product owner skipped the runtime checks on this phone (`bmgr backupnow`, D2D test mode), so no device-wide setting was changed. A real device-to-device transfer is still to be done. |
+| G7 | **Pass** | Release APK (`apkanalyzer`): only `android.permission.INTERNET` (O-049) and `com.aubreyzip.memento.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; `USE_BIOMETRIC` and `USE_FINGERPRINT` are gone, which confirms the O-052 fix. Installed package: requested `INTERNET` only, no runtime permissions; not debuggable; `minSdk=24`, `targetSdk=36`. Settings show no permissions and 0 B data used. |
+| G8 | **Pass** | Suite: `media-aes-gcm-vector` matches the Node/OpenSSL vector; the 5 MB round trip takes 85 ms; altered data, wrong AAD and wrong key are rejected. |
+| G9–G10 | Not run | Phase 4 and Phase 5 gates. |
+
+Hands-on pass (Phase 2–3): partly done on the release app, and nothing broken was found in what was tried. The product owner noted that the UI/UX needs substantial changes; those changes are not yet specified.
+
+Device notes for Xiaomi (HyperOS/MIUI):
+- `adb install` fails with `INSTALL_FAILED_USER_RESTRICTED` until **USB debugging (Security settings)** is on and **Install via USB** is turned off and on again.
+- `adb uninstall` can take about 2 minutes to return.
+
 ## 8. Remaining open decisions
 
 > **Update (8 November 2026, later):** O-009 (Expo SDK 58, Node 24, Android 7.0 / iOS 16.4) and O-034 (language selection) have since been confirmed; see `DECISIONS.md`. The text below is the record at Phase 0 closure.
