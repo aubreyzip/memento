@@ -71,18 +71,20 @@ export function CurrencyPicker() {
               error={error}
             />
           </View>
-          <Button
-            label={t('common.save')}
-            accessibilityLabel={t('settings.currency.saveCode')}
-            onPress={() => {
-              try {
-                save(validateCurrencyCode(draft));
-                setError(null);
-              } catch (caught) {
-                setError(errorMessage(caught, t));
-              }
-            }}
-          />
+          <View style={styles.save}>
+            <Button
+              label={t('common.save')}
+              accessibilityLabel={t('settings.currency.saveCode')}
+              onPress={() => {
+                try {
+                  save(validateCurrencyCode(draft));
+                  setError(null);
+                } catch (caught) {
+                  setError(errorMessage(caught, t));
+                }
+              }}
+            />
+          </View>
         </View>
       ) : null}
     </View>
@@ -93,15 +95,18 @@ const styles = StyleSheet.create({
   group: {
     gap: spacing.md,
     alignSelf: 'stretch',
-    alignItems: 'flex-start',
   },
   other: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     gap: spacing.sm,
     alignSelf: 'stretch',
   },
   input: {
     flex: 1,
+  },
+  save: {
+    // Line the button up with the input, below the field label.
+    marginTop: 22,
   },
 });

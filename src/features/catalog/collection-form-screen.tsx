@@ -1,14 +1,13 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { EmptyState, InlineMessage, LoadingView } from '@/components/feedback';
+import { Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
 import { TextField } from '@/components/text-field';
 import { DESCRIPTION_MAX_LENGTH, type Collection, type CollectionType } from '@/domain/catalog';
 import { DomainError } from '@/domain/errors';
-import { spacing } from '@/design-system/tokens';
-import { useThemeColors } from '@/design-system/use-theme-colors';
 import { collectionTypeName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
 
@@ -19,7 +18,6 @@ import { errorMessage } from './error-message';
 
 /** Create a collection, or edit one when `id` is given (FR-010, FR-013). */
 export function CollectionFormScreen({ id }: { id?: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const { data } = useCatalogData(async ({ collections, collectionTypes }) => ({
     collection: id ? await collections.get(id) : undefined,
@@ -31,9 +29,11 @@ export function CollectionFormScreen({ id }: { id?: string }) {
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        <LoadingView />
       ) : id && !data.collection ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <Screen>
+          <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
+        </Screen>
       ) : (
         <CollectionForm collection={data.collection} types={data.types} />
       )}
@@ -48,7 +48,6 @@ function CollectionForm({
   collection: Collection | undefined;
   types: CollectionType[];
 }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const { collections } = useCatalogServices();
 
@@ -90,22 +89,33 @@ function CollectionForm({
   };
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <Screen
+      footer={
+        <Button
+          stretch
+          variant="filled"
+          icon="checkmark"
+          label={t('common.save')}
+          onPress={save}
+          disabled={saving}
+        />
+      }>
       <TextField
+        size="large"
+        autoFocus={!collection}
         label={t('collections.form.name')}
         value={name}
         onChangeText={setName}
         error={nameError}
       />
-      <View style={styles.group}>
-        <Text style={[styles.label, { color: c.textPrimary }]}>{t('collections.form.type')}</Text>
+      <Section label={t('collections.form.type')}>
         <OptionGroup
           accessibilityLabel={t('collections.form.type')}
           options={offered.map((type) => ({ value: type.id, label: collectionTypeName(type, t) }))}
           value={typeId}
           onChange={setTypeId}
         />
-      </View>
+      </Section>
       <TextField
         label={t('collections.form.description')}
         value={description}
@@ -116,42 +126,11 @@ function CollectionForm({
       <IconPicker
         value={icon}
         defaultIcon={collectionTypeIcon(types.find((type) => type.id === typeId))}
+        accent={accent}
         onChange={setIcon}
       />
       <AccentPicker value={accent} onChange={setAccent} />
-      {formError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {formError}
-        </Text>
-      ) : null}
-      <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
-    </ScrollView>
+      {formError ? <InlineMessage message={formError} /> : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  group: {
-    gap: spacing.xs,
-    alignItems: 'flex-start',
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-});

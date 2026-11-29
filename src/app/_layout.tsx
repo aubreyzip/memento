@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { startDatabase } from '@/database/bootstrap/start-database';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { AppearanceProvider, useAppearance } from '@/design-system/appearance-provider';
+import { useThemeColors } from '@/design-system/use-theme-colors';
 import {
   CatalogServicesProvider,
   createCatalogServices,
@@ -85,11 +86,23 @@ function App({ db }: { db: ClosableSqlDatabase }) {
   );
 }
 
-/** Primary areas live in `(tabs)`; Quick Capture opens as a modal over any of them (SDD §7.1). */
+/**
+ * Primary areas live in `(tabs)`; Quick Capture opens as a modal over any of them (SDD §7.1).
+ * Pushed screens share one calm header: the cream background without a shadow line, so the
+ * header reads as part of the page.
+ */
 function RootStack() {
   const { t } = useTranslation();
+  const c = useThemeColors();
   return (
-    <Stack>
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: c.background },
+        headerShadowVisible: false,
+        headerTintColor: c.primary,
+        headerTitleStyle: { color: c.textPrimary, fontWeight: '600' },
+        contentStyle: { backgroundColor: c.background },
+      }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="capture" options={{ presentation: 'modal', title: t('capture.title') }} />
       <Stack.Screen name="catalog/index" options={{ title: t('catalog.title') }} />

@@ -40,7 +40,10 @@ async function openEntry(title = 'Synthetic gift') {
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
-  await fireEvent.press(await screen.findByRole('button', { name: title }));
+  // Inbox rows also say when the entry was captured.
+  await fireEvent.press(
+    await screen.findByRole('button', { name: new RegExp(`^${title}, Captured `) }),
+  );
   await screen.findByRole('header', { name: title });
 }
 

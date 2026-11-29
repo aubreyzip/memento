@@ -87,7 +87,7 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     expect(await screen.findByRole('header', { name: 'Synthetic tap' })).toBeOnTheScreen();
     expect(screen.getByText('Synthetic Home · Tasks & Repairs')).toBeOnTheScreen();
     expect(radio('To do')).toBeSelected();
-    expect(screen.getByText('Priority: High')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Priority: High')).toBeOnTheScreen();
 
     await act(() => router.back());
     expect(
@@ -124,7 +124,7 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('header', { name: 'Synthetic desk lamp' })).toBeOnTheScreen();
-    expect(screen.getByText('Priority: Low')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Priority: Low')).toBeOnTheScreen();
   });
 
   it('archives an entry out of the list and shows it among archived entries (O-025)', async () => {
@@ -162,9 +162,9 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await fireEvent.press(await screen.findByRole('radio', { name: 'Monthly' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('Due date: Jan 31, 2099')).toBeOnTheScreen();
-    expect(screen.getByText('Repeats: Monthly')).toBeOnTheScreen();
-    expect(screen.getByText('Next: Jan 31, 2099')).toBeOnTheScreen();
+    expect(await screen.findByLabelText('Due date: Jan 31, 2099')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Repeats: Monthly')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Next: Jan 31, 2099')).toBeOnTheScreen();
   });
 
   it('saves an event with a date range, times, price, and location', async () => {
@@ -189,10 +189,10 @@ describe('entries (FR-040 to FR-047, O-021, O-022)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(
-      await screen.findByText(/^Date: Jun 10, 2099 – Jun 12, 2099, 10:00\sAM – 12:30\sPM$/),
+      await screen.findByLabelText(/^Date: Jun 10, 2099 – Jun 12, 2099, 10:00\sAM – 12:30\sPM$/),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Price: €1,250.50')).toBeOnTheScreen();
-    expect(screen.getByText('Location: Synthetic hall')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Price: €1,250.50')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Location: Synthetic hall')).toBeOnTheScreen();
   });
 
   it('clears a date together with its repeat', async () => {

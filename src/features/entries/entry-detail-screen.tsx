@@ -1,29 +1,35 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
+import { EmptyState, FadeIn, InlineMessage, LoadingView } from '@/components/feedback';
+import { Group, Screen, ScreenHeader, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
 import { toIsoDate } from '@/domain/dates';
 import { INBOX } from '@/domain/entry-placement';
 import { templateRule } from '@/domain/entry-templates';
+import type { EntryLink } from '@/domain/links-tags';
+import { IconTile } from '@/design-system/icon-tile';
 import { Icon } from '@/design-system/icons';
-import { spacing } from '@/design-system/tokens';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { categoryIcon } from '@/features/catalog/catalog-display';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
+import { PhotoSection } from '@/features/photos/photo-section';
 import { categoryName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
 
-import { PhotoSection } from '@/features/photos/photo-section';
-
-import { entryDetailLines, statusLabel } from './entry-display';
+import { entryFacts, statusLabel, type EntryFact } from './entry-display';
 
 /**
- * One entry: its details and actions (FR-040 to FR-047). The status can be changed in place
- * when the template has statuses (O-021). Stored values are shown even when the current
- * template would not offer them (O-022).
+ * One entry (FR-040 to FR-047). Reading comes first: where it lives, its title, its status (which
+ * can be changed in place, O-021), and its stored facts, shown even when the current template
+ * would not offer them (O-022). The three frequent actions sit under the title; housekeeping
+ * (Move to Inbox, Archive, Delete) sits apart, under "Manage".
  */
 export function EntryDetailScreen({ id }: { id: string }) {
   const c = useThemeColors();
@@ -42,13 +48,15 @@ export function EntryDetailScreen({ id }: { id: string }) {
     };
   });
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return <LoadingView />;
   const { entry, category, collection, links, tags } = data;
   if (!entry) {
     return (
-      <View style={[styles.fill, { backgroundColor: c.background }]}>
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
-      </View>
+      <Screen>
+        <EmptyState icon="help-circle-outline" title={t('errors.not-found')}>
+          <Button label={t('common.goBack')} onPress={() => router.back()} />
+        </EmptyState>
+      </Screen>
     );
   }
 
@@ -100,206 +108,203 @@ export function EntryDetailScreen({ id }: { id: string }) {
   const place = [collection?.name, category ? categoryName(category, t) : undefined]
     .filter(Boolean)
     .join(' · ');
+  const facts = entryFacts(
+    entry,
+    category?.templateKey ?? null,
+    t,
+    language,
+    toIsoDate(new Date()),
+  );
+
+  const assignButton = (
+    <Button
+      variant={isInbox ? 'filled' : 'outline'}
+      icon={isInbox ? 'folder-open-outline' : 'swap-horizontal-outline'}
+      label={isInbox ? t('entries.assign') : t('entries.move')}
+      onPress={() => router.push(`/entry/${entry.id}/assign`)}
+    />
+  );
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: entry.title }} />
-      <View style={styles.header}>
-        <Icon
-          name={category ? categoryIcon(category) : 'file-tray-outline'}
-          size={32}
-          color={c.primary}
-        />
-        <View style={styles.headerText}>
-          <Text accessibilityRole="header" style={[styles.title, { color: c.textPrimary }]}>
-            {entry.title}
-          </Text>
-          <Text style={[styles.place, { color: c.textSecondary }]}>
-            {place || t('entries.inbox')}
-          </Text>
-        </View>
-      </View>
-
-      {entry.archivedAt ? (
-        <Text style={[styles.notice, { color: c.textPrimary, borderColor: c.primary }]}>
-          {t('entries.detail.archivedNotice')}
-        </Text>
-      ) : null}
-      {entry.isPinned ? (
-        <Text style={[styles.badge, { color: c.primary, borderColor: c.primary }]}>
-          {t('entries.pinned')}
-        </Text>
-      ) : null}
-
-      {entry.status && statuses.length > 0 ? (
-        <OptionGroup
-          accessibilityLabel={t('entries.form.status')}
-          options={statuses.map((status) => ({ value: status, label: statusLabel(status, t) }))}
-          value={entry.status}
-          onChange={(status) => change(() => entries.update(entry.id, { status }))}
-        />
-      ) : null}
-      {entryDetailLines(
-        entry,
-        category?.templateKey ?? null,
-        t,
-        language,
-        toIsoDate(new Date()),
-      ).map((line) => (
-        <Text key={line} style={[styles.field, { color: c.textPrimary }]}>
-          {line}
-        </Text>
-      ))}
-      {entry.description ? (
-        <Text style={[styles.description, { color: c.textPrimary }]}>{entry.description}</Text>
-      ) : null}
-      <PhotoSection entryId={entry.id} />
-      {links.length > 0 ? (
-        <View style={styles.section}>
-          <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-            {t('entries.detail.links')}
-          </Text>
-          {links.map((link) => (
-            <Text
-              key={link.id}
-              accessibilityRole="link"
-              onPress={() => run(() => Linking.openURL(link.url))}
-              style={[styles.link, { color: c.primary }]}>
-              {link.title ?? link.url}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-      {tags.length > 0 ? (
-        <View style={styles.section}>
-          <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-            {t('entries.detail.tags')}
-          </Text>
-          <View style={styles.tags}>
-            {tags.map((tag) => (
-              <Text
-                key={tag.id}
-                style={[styles.badge, { color: c.primary, borderColor: c.primary }]}>
-                {tag.name}
-              </Text>
-            ))}
+    <Screen>
+      {/* The large title below is the page title; the header keeps only the back button. */}
+      <Stack.Screen options={{ title: entry.title, headerTitle: '' }} />
+      <FadeIn>
+        <View style={styles.hero}>
+          <IconTile
+            icon={category ? categoryIcon(category) : 'file-tray-outline'}
+            accent={category?.color}
+            size={56}
+          />
+          <View style={styles.heroText}>
+            <ScreenHeader size="title" title={entry.title} eyebrow={place || t('entries.inbox')} />
           </View>
         </View>
-      ) : null}
+      </FadeIn>
 
-      {actionError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {actionError}
-        </Text>
+      {entry.isPinned ? <Chip on="background" icon="pin" label={t('entries.pinned')} /> : null}
+      {entry.archivedAt ? (
+        <InlineMessage tone="notice" message={t('entries.detail.archivedNotice')} />
       ) : null}
+      {actionError ? <InlineMessage message={actionError} /> : null}
+
       <View style={styles.actions}>
+        {isInbox ? assignButton : null}
         <Button
           icon="create-outline"
           label={t('common.edit')}
           onPress={() => router.push(`/entry/${entry.id}/edit`)}
         />
         <Button
-          icon={isInbox ? 'folder-open-outline' : 'swap-horizontal-outline'}
-          label={isInbox ? t('entries.assign') : t('entries.move')}
-          onPress={() => router.push(`/entry/${entry.id}/assign`)}
-        />
-        {isInbox ? null : (
-          <Button
-            icon="file-tray-outline"
-            label={t('entries.moveToInbox')}
-            onPress={confirmMoveToInbox}
-          />
-        )}
-        <Button
           icon={entry.isPinned ? 'pin' : 'pin-outline'}
           label={entry.isPinned ? t('entries.unpin') : t('entries.pin')}
           onPress={() => change(() => entries.setPinned(entry.id, !entry.isPinned))}
         />
-        <Button
-          icon={entry.archivedAt ? 'arrow-undo-outline' : 'archive-outline'}
-          label={entry.archivedAt ? t('common.restore') : t('common.archive')}
-          onPress={() => change(() => entries.setArchived(entry.id, !entry.archivedAt))}
-        />
-        <Button icon="trash-outline" label={t('common.delete')} onPress={confirmDelete} />
+        {isInbox ? null : assignButton}
       </View>
-    </ScrollView>
+
+      {entry.status && statuses.length > 0 ? (
+        <Section label={t('entries.form.status')}>
+          <OptionGroup
+            accessibilityLabel={t('entries.form.status')}
+            options={statuses.map((status) => ({ value: status, label: statusLabel(status, t) }))}
+            value={entry.status}
+            onChange={(status) => change(() => entries.update(entry.id, { status }))}
+          />
+        </Section>
+      ) : null}
+
+      {facts.length > 0 ? (
+        <Group>
+          {facts.map((fact) => (
+            <FactRow key={fact.key} fact={fact} />
+          ))}
+        </Group>
+      ) : null}
+
+      {entry.description ? (
+        <Text selectable style={[typography.body, { color: c.textPrimary }]}>
+          {entry.description}
+        </Text>
+      ) : null}
+
+      <PhotoSection entryId={entry.id} />
+
+      {links.length > 0 ? (
+        <Section label={t('entries.detail.links')}>
+          <Group>
+            {links.map((link) => (
+              <LinkRow
+                key={link.id}
+                link={link}
+                onOpen={() => run(() => Linking.openURL(link.url))}
+              />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
+
+      {tags.length > 0 ? (
+        <Section label={t('entries.detail.tags')}>
+          <View style={styles.chips}>
+            {tags.map((tag) => (
+              <Chip key={tag.id} on="background" label={tag.name} />
+            ))}
+          </View>
+        </Section>
+      ) : null}
+
+      <Section label={t('common.manage')}>
+        <Group>
+          {isInbox ? null : (
+            <ActionRow
+              icon="file-tray-outline"
+              label={t('entries.moveToInbox')}
+              onPress={confirmMoveToInbox}
+            />
+          )}
+          <ActionRow
+            icon={entry.archivedAt ? 'arrow-undo-outline' : 'archive-outline'}
+            label={entry.archivedAt ? t('common.restore') : t('common.archive')}
+            onPress={() => change(() => entries.setArchived(entry.id, !entry.archivedAt))}
+          />
+          <ActionRow icon="trash-outline" label={t('common.delete')} onPress={confirmDelete} />
+        </Group>
+      </Section>
+    </Screen>
+  );
+}
+
+/** One stored value: an icon, a small label, and the value; read as one sentence. */
+function FactRow({ fact }: { fact: EntryFact }) {
+  const c = useThemeColors();
+  return (
+    <View accessible accessibilityLabel={fact.spoken} style={styles.fact}>
+      <Icon name={fact.icon} size={20} color={c.primary} />
+      <View style={styles.factText}>
+        <Text style={[typography.caption, { color: c.textSecondary }]}>{fact.label}</Text>
+        <Text style={[typography.body, { color: c.textPrimary }]}>{fact.value}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** A saved link: its title (or host) and the full address; opens in the browser. */
+function LinkRow({ link, onOpen }: { link: EntryLink; onOpen: () => void }) {
+  const c = useThemeColors();
+  const host = link.url.replace(/^https?:\/\//, '').split('/')[0];
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={link.title ?? link.url}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.fact, pressed && styles.pressed]}>
+      <Icon name="link-outline" size={20} color={c.primary} />
+      <View style={styles.factText}>
+        <Text numberOfLines={1} style={[typography.rowTitle, { color: c.textPrimary }]}>
+          {link.title ?? host}
+        </Text>
+        <Text numberOfLines={1} style={[typography.caption, { color: c.textSecondary }]}>
+          {link.url}
+        </Text>
+      </View>
+      <Icon name="open-outline" size={18} color={c.textSecondary} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  header: {
+  hero: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  headerText: {
+  heroText: {
     flex: 1,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  place: {
-    fontSize: 15,
-  },
-  notice: {
-    fontSize: 15,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: spacing.sm,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    fontSize: 13,
-    fontWeight: '600',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  field: {
-    fontSize: 16,
-  },
-  section: {
-    gap: spacing.xs,
-  },
-  heading: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  link: {
-    fontSize: 16,
-    textDecorationLine: 'underline',
-    paddingVertical: spacing.xs,
-  },
-  tags: {
+  chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  description: {
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
+    gap: spacing.sm,
   },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  fact: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  factText: {
+    flex: 1,
+    gap: 1,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

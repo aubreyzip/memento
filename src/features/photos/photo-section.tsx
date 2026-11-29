@@ -1,18 +1,26 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-import { Button } from '@/components/button';
+import { InlineMessage } from '@/components/feedback';
 import type { Attachment } from '@/domain/attachments';
 import { LIMITS } from '@/domain/limits';
 import { Icon } from '@/design-system/icons';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
 import { useTranslation } from '@/localization/localization-provider';
 
-const THUMBNAIL_SIZE = 96;
+const THUMBNAIL_SIZE = 104;
 const MEGABYTE = 1024 * 1024;
 
 /** A decrypted photo as a `data:` URI; `null` when it cannot be opened, `undefined` while loading. */
@@ -42,7 +50,7 @@ function Thumbnail({ attachment, label }: { attachment: Attachment; label: strin
       accessibilityRole="button"
       accessibilityLabel={uri === null ? `${label}, ${t('photos.unavailable')}` : label}
       onPress={() => router.push(`/photo/${attachment.id}`)}
-      style={[styles.thumbnail, { backgroundColor: c.surface, borderColor: c.border }]}>
+      style={[styles.thumbnail, { backgroundColor: c.surface }]}>
       {uri ? (
         <Image source={{ uri }} style={styles.thumbnailImage} accessibilityIgnoresInvertColors />
       ) : (
@@ -89,36 +97,57 @@ export function PhotoSection({ entryId }: { entryId: string }) {
   };
 
   const list = data ?? [];
+  const full = list.length >= LIMITS.photosPerEntry;
+  const disabled = busy || !data || full;
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-        {t('photos.heading', { count: list.length, max: LIMITS.photosPerEntry })}
-      </Text>
-      {list.length > 0 ? (
-        <View style={styles.grid}>
-          {list.map((attachment, index) => (
-            <Thumbnail
-              key={attachment.id}
-              attachment={attachment}
-              label={t('photos.photo', { index: index + 1, count: list.length })}
-            />
-          ))}
-        </View>
-      ) : null}
-      {messages.map((message) => (
-        <Text
-          key={message}
-          accessibilityLiveRegion="polite"
-          style={[styles.message, { color: c.primary }]}>
-          {message}
+      {/* One heading, read as "Photos (2 of 10)"; shown as a label and a quiet count. */}
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={t('photos.heading', { count: list.length, max: LIMITS.photosPerEntry })}
+        style={styles.header}>
+        <Text style={[typography.label, { color: c.textSecondary }]}>{t('photos.label')}</Text>
+        <Text style={[typography.caption, { color: c.textSecondary }]}>
+          {t('photos.count', { count: list.length, max: LIMITS.photosPerEntry })}
         </Text>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.strip}
+        contentContainerStyle={styles.stripContent}>
+        {list.map((attachment, index) => (
+          <Thumbnail
+            key={attachment.id}
+            attachment={attachment}
+            label={t('photos.photo', { index: index + 1, count: list.length })}
+          />
+        ))}
+        {/* The last tile adds photos; it stays visible (disabled) when the entry is full. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('photos.add')}
+          accessibilityState={{ disabled, busy }}
+          disabled={disabled}
+          onPress={add}
+          style={({ pressed }) => [
+            styles.thumbnail,
+            styles.addTile,
+            { borderColor: c.primary },
+            (pressed || disabled) && styles.dimmed,
+          ]}>
+          {busy ? (
+            <ActivityIndicator color={c.primary} />
+          ) : (
+            <Icon name="images-outline" color={c.primary} />
+          )}
+          <Text style={[styles.addLabel, { color: c.primary }]}>{t('photos.add')}</Text>
+        </Pressable>
+      </ScrollView>
+      {messages.map((message) => (
+        <InlineMessage key={message} message={message} />
       ))}
-      <Button
-        icon="images-outline"
-        label={t('photos.add')}
-        onPress={add}
-        disabled={busy || !data || list.length >= LIMITS.photosPerEntry}
-      />
     </View>
   );
 }
@@ -126,22 +155,23 @@ export function PhotoSection({ entryId }: { entryId: string }) {
 const styles = StyleSheet.create({
   section: {
     gap: spacing.sm,
-    alignItems: 'flex-start',
   },
-  heading: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  grid: {
+  header: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  strip: {
+    marginHorizontal: -spacing.md,
+  },
+  stripContent: {
     gap: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   thumbnail: {
     width: THUMBNAIL_SIZE,
     height: THUMBNAIL_SIZE,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: radius.md,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -150,8 +180,18 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  message: {
-    fontSize: 15,
-    fontWeight: '600',
+  addTile: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    gap: spacing.xs,
+    padding: spacing.xs,
+  },
+  addLabel: {
+    ...typography.caption,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  dimmed: {
+    opacity: 0.5,
   },
 });

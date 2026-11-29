@@ -1,6 +1,4 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { SearchScreen } from '@/features/search/search-screen';
 
-/** Search. Built in Phase 4. */
-export default function SearchScreen() {
-  return <PlaceholderScreen />;
-}
+/** Search. The search itself is built in Phase 4. */
+export default SearchScreen;

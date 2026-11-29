@@ -60,7 +60,9 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     expect(screen).toHavePathname('/');
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
-    expect(await screen.findByRole('button', { name: 'Synthetic thought' })).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('button', { name: /^Synthetic thought, Captured / }),
+    ).toBeOnTheScreen();
   });
 
   it('captures another entry from the confirmation', async () => {
@@ -101,7 +103,9 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Inbox, Entries: 1' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Synthetic lamp' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Synthetic lamp, Captured / }),
+    );
     expect(await screen.findByText('Inbox')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Assign' }));
@@ -125,7 +129,9 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     await capture('Synthetic idea');
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Synthetic idea' }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Synthetic idea, Captured / }),
+    );
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Assign' }));
 

@@ -1,9 +1,15 @@
+import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { spacing } from '@/design-system/tokens';
+import { Icon } from '@/design-system/icons';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 
-/** Labeled text input with an optional error message shown as text (not color alone, O-042). */
+/**
+ * Labeled text input with an optional error message shown as text with an icon (not color
+ * alone, O-042). The border thickens while focused. `size="large"` is for the main title of a
+ * form, where the text itself is the content.
+ */
 export function TextField({
   label,
   value,
@@ -13,6 +19,9 @@ export function TextField({
   maxLength,
   keyboardType,
   autoCapitalize,
+  autoFocus,
+  placeholder,
+  size = 'regular',
 }: {
   label: string;
   value: string;
@@ -22,12 +31,16 @@ export function TextField({
   maxLength?: number;
   keyboardType?: TextInputProps['keyboardType'];
   autoCapitalize?: TextInputProps['autoCapitalize'];
+  autoFocus?: boolean;
+  placeholder?: string;
+  size?: 'regular' | 'large';
 }) {
   const c = useThemeColors();
+  const [focused, setFocused] = useState(false);
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: c.textPrimary }]}>{label}</Text>
+      <Text style={[styles.label, { color: c.textSecondary }]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={error ?? undefined}
@@ -37,18 +50,28 @@ export function TextField({
         maxLength={maxLength}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        autoFocus={autoFocus}
+        placeholder={placeholder}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         placeholderTextColor={c.textSecondary}
+        cursorColor={c.primary}
+        selectionColor={c.highlight}
         style={[
           styles.input,
+          size === 'large' && styles.large,
           multiline && styles.multiline,
           { color: c.textPrimary, borderColor: c.primary, backgroundColor: c.surface },
-          error ? styles.inputError : null,
+          (focused || error) && styles.emphasized,
         ]}
       />
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {error}
-        </Text>
+        <View style={styles.errorRow}>
+          <Icon name="alert-circle" size={16} color={c.primary} />
+          <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
+            {error}
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -60,26 +83,39 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.label,
   },
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 16,
+    paddingVertical: spacing.sm + 2,
+    ...typography.body,
+  },
+  large: {
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '600',
+    minHeight: 56,
   },
   multiline: {
-    minHeight: 96,
+    minHeight: 104,
     textAlignVertical: 'top',
   },
-  inputError: {
+  emphasized: {
     borderWidth: 2,
+    // Keep the text from shifting when the border thickens.
+    paddingHorizontal: spacing.md - 1,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   error: {
-    fontSize: 14,
+    ...typography.bodySmall,
     fontWeight: '600',
+    flexShrink: 1,
   },
 });
