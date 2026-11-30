@@ -1,8 +1,11 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
+import { EmptyState, InlineMessage, LoadingView } from '@/components/feedback';
+import { Group, Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
 import { TextField } from '@/components/text-field';
 import {
@@ -12,7 +15,7 @@ import {
   type TemplateKey,
 } from '@/domain/catalog';
 import { DomainError } from '@/domain/errors';
-import { spacing } from '@/design-system/tokens';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { categoryName, collectionTypeName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
@@ -30,7 +33,6 @@ type Item = { kind: 'type'; value: CollectionType } | { kind: 'category'; value:
  * Built-ins keep their name; their icon and color can change, and they can be archived.
  */
 export function CatalogItemFormScreen({ kind, id }: { kind: CatalogKind; id?: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const { data } = useCatalogData(async ({ collectionTypes, categories }) => {
     if (!id) return { item: undefined };
@@ -50,9 +52,11 @@ export function CatalogItemFormScreen({ kind, id }: { kind: CatalogKind; id?: st
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        <LoadingView />
       ) : id && !data.item ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <Screen>
+          <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
+        </Screen>
       ) : (
         <CatalogItemForm kind={kind} item={data.item} />
       )}
@@ -156,17 +160,31 @@ function CatalogItemForm({ kind, item }: { kind: CatalogKind; item: Item | undef
       : 'pricetag-outline';
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <Screen
+      footer={
+        <Button
+          stretch
+          variant="filled"
+          icon="checkmark"
+          label={t('common.save')}
+          onPress={save}
+          disabled={busy}
+        />
+      }>
       {isSystem ? (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('catalog.form.name')}</Text>
-          <Text style={[styles.value, { color: c.textPrimary }]}>{displayName}</Text>
-          <Text style={[styles.hint, { color: c.textSecondary }]}>
+        <View style={styles.fixed}>
+          <Text style={[typography.label, { color: c.textSecondary }]}>
+            {t('catalog.form.name')}
+          </Text>
+          <Text style={[typography.title, { color: c.textPrimary }]}>{displayName}</Text>
+          <Text style={[typography.caption, { color: c.textSecondary }]}>
             {t('catalog.form.builtInName')}
           </Text>
         </View>
       ) : (
         <TextField
+          size="large"
+          autoFocus={!current}
           label={t('catalog.form.name')}
           value={name}
           onChangeText={setName}
@@ -175,17 +193,16 @@ function CatalogItemForm({ kind, item }: { kind: CatalogKind; item: Item | undef
       )}
 
       {kind === 'category' && (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('catalog.form.template')}</Text>
+        <Section label={t('catalog.form.template')}>
           {current ? (
-            <>
-              <Text style={[styles.value, { color: c.textPrimary }]}>
+            <View style={styles.fixed}>
+              <Text style={[typography.body, { color: c.textPrimary }]}>
                 {t(`catalog.templates.${templateKey}`)}
               </Text>
-              <Text style={[styles.hint, { color: c.textSecondary }]}>
+              <Text style={[typography.caption, { color: c.textSecondary }]}>
                 {t('catalog.form.templateFixed')}
               </Text>
-            </>
+            </View>
           ) : (
             <OptionGroup
               accessibilityLabel={t('catalog.form.template')}
@@ -197,82 +214,45 @@ function CatalogItemForm({ kind, item }: { kind: CatalogKind; item: Item | undef
               onChange={setTemplateKey}
             />
           )}
-        </View>
+        </Section>
       )}
 
-      <IconPicker value={icon} defaultIcon={defaultIcon} onChange={setIcon} />
+      <IconPicker value={icon} defaultIcon={defaultIcon} accent={accent} onChange={setIcon} />
       <AccentPicker value={accent} onChange={setAccent} />
 
-      {formError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {formError}
-        </Text>
-      ) : null}
-      <Button variant="filled" label={t('common.save')} onPress={save} disabled={busy} />
+      {formError ? <InlineMessage message={formError} /> : null}
 
       {current && (
-        <View style={styles.group}>
-          <Text style={[styles.hint, { color: c.textSecondary }]}>
-            {kind === 'type'
-              ? t('catalog.form.typeArchivedHint')
-              : t('catalog.form.categoryArchivedHint')}
-          </Text>
-          <View style={styles.actions}>
-            <Button
+        <Section label={t('common.manage')}>
+          <Group>
+            <ActionRow
               icon={current.archivedAt ? 'arrow-undo-outline' : 'archive-outline'}
               label={current.archivedAt ? t('common.restore') : t('common.archive')}
+              hint={
+                kind === 'type'
+                  ? t('catalog.form.typeArchivedHint')
+                  : t('catalog.form.categoryArchivedHint')
+              }
               onPress={toggleArchived}
               disabled={busy}
             />
-            {!isSystem && (
-              <Button
+            {isSystem ? null : (
+              <ActionRow
                 icon="trash-outline"
                 label={t('common.delete')}
                 onPress={confirmDelete}
                 disabled={busy}
               />
             )}
-          </View>
-        </View>
+          </Group>
+        </Section>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  group: {
+  fixed: {
     gap: spacing.xs,
-    alignItems: 'flex-start',
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  value: {
-    fontSize: 17,
-  },
-  hint: {
-    fontSize: 14,
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
 });

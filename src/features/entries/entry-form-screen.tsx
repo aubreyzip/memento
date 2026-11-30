@@ -1,8 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { EmptyState, InlineMessage, LoadingView } from '@/components/feedback';
+import { Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
 import { TextField } from '@/components/text-field';
 import type { Category } from '@/domain/catalog';
@@ -10,8 +11,6 @@ import { resolveStatus, type Entry } from '@/domain/entries';
 import { assignedTo } from '@/domain/entry-placement';
 import { DomainError } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
-import { spacing } from '@/design-system/tokens';
-import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
 import { useDefaultCurrency } from '@/features/settings/currency-setting';
@@ -29,7 +28,6 @@ import { TemplateFields, type TemplateValues } from './template-fields';
  * assigning them is the Inbox flow's job.
  */
 export function EntryFormScreen({ id, collectionId }: { id?: string; collectionId?: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const { data } = useCatalogData(async ({ entries, categories }) => ({
     entry: id ? await entries.get(id) : undefined,
@@ -44,9 +42,11 @@ export function EntryFormScreen({ id, collectionId }: { id?: string; collectionI
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        <LoadingView />
       ) : missing ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <Screen>
+          <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
+        </Screen>
       ) : (
         <EntryForm
           entry={data.entry}
@@ -73,7 +73,6 @@ function EntryForm({
   collectionId: string | undefined;
   categories: Category[];
 }) {
-  const c = useThemeColors();
   const { t, language } = useTranslation();
   const { entries } = useCatalogServices();
   const { effective: defaultCurrency } = useDefaultCurrency();
@@ -141,8 +140,21 @@ function EntryForm({
   };
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <Screen
+      footer={
+        <Button
+          stretch
+          variant="filled"
+          icon="checkmark"
+          label={t('common.save')}
+          onPress={save}
+          disabled={saving}
+        />
+      }>
       <TextField
+        size="large"
+        // A new entry starts with its title; editing does not pop the keyboard up.
+        autoFocus={!entry}
         label={t('entries.form.title')}
         value={title}
         onChangeText={setTitle}
@@ -157,16 +169,17 @@ function EntryForm({
         maxLength={LIMITS.description}
       />
       {isInbox ? null : (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('entries.form.category')}</Text>
+        <Section label={t('entries.form.category')}>
           <OptionGroup
+            layout="scroll"
             accessibilityLabel={t('entries.form.category')}
             options={offered.map((cat) => ({ value: cat.id, label: categoryName(cat, t) }))}
             value={categoryId}
             onChange={changeCategory}
           />
-        </View>
+        </Section>
       )}
+      {/* Each template field carries its own label, so no extra heading groups them. */}
       <TemplateFields
         template={template}
         values={values}
@@ -174,39 +187,7 @@ function EntryForm({
       />
       <LinksEditor links={links} onChange={setLinks} />
       <TagsEditor tags={tags} onChange={setTags} />
-      {formError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {formError}
-        </Text>
-      ) : null}
-      <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
-    </ScrollView>
+      {formError ? <InlineMessage message={formError} /> : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  group: {
-    gap: spacing.xs,
-    alignItems: 'flex-start',
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-});

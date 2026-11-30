@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ICON_CHOICES, Icon, type IconName } from '@/design-system/icons';
-import { palette, spacing } from '@/design-system/tokens';
+import { IconTile } from '@/design-system/icon-tile';
+import { ICON_CHOICES, Icon, isIconName, type IconName } from '@/design-system/icons';
+import { palette, radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import type { TranslationKey } from '@/localization/i18n';
 import { useTranslation } from '@/localization/localization-provider';
@@ -10,16 +11,20 @@ import { useTranslation } from '@/localization/localization-provider';
 const iconLabel = (name: IconName) => name.replace(/-outline$/, '').replace(/-/g, ' ');
 
 /**
- * Icon choice (radio group). `null` means "default", shown with `defaultIcon`. The selected
- * option is filled and reports the selected state, so selection is not shown by color alone.
+ * Icon choice (radio group), headed by a live preview of the tile with the chosen accent. `null`
+ * means "default", shown with `defaultIcon`. The selected option is filled and reports the
+ * selected state, so selection is not shown by color alone.
  */
 export function IconPicker({
   value,
   defaultIcon,
+  accent,
   onChange,
 }: {
   value: string | null;
   defaultIcon: IconName;
+  /** The accent currently chosen, for the preview. */
+  accent?: string | null;
   onChange: (next: IconName | null) => void;
 }) {
   const c = useThemeColors();
@@ -28,11 +33,18 @@ export function IconPicker({
     { icon: defaultIcon, value: null, label: t('catalog.form.defaultIcon') },
     ...ICON_CHOICES.map((icon) => ({ icon, value: icon, label: iconLabel(icon) })),
   ];
+  const previewIcon = isIconName(value) ? value : defaultIcon;
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('catalog.form.icon')}>
-      <Text style={[styles.label, { color: c.textPrimary }]}>{t('catalog.form.icon')}</Text>
-      <View style={styles.grid}>
+    <View style={styles.block}>
+      <View style={styles.header}>
+        <IconTile icon={previewIcon} accent={accent} size={56} />
+        <Text style={[styles.label, { color: c.textSecondary }]}>{t('catalog.form.icon')}</Text>
+      </View>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('catalog.form.icon')}
+        style={styles.grid}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -42,12 +54,13 @@ export function IconPicker({
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
               onPress={() => onChange(option.value)}
-              style={[
+              style={({ pressed }) => [
                 styles.cell,
-                { borderColor: selected ? c.primary : c.border },
+                { borderColor: selected ? c.primary : c.border, backgroundColor: c.surface },
                 selected && { backgroundColor: c.primary, borderWidth: 2 },
+                pressed && styles.pressed,
               ]}>
-              <Icon name={option.icon} color={selected ? c.onPrimary : c.primary} />
+              <Icon name={option.icon} size={22} color={selected ? c.onPrimary : c.primary} />
             </Pressable>
           );
         })}
@@ -79,9 +92,12 @@ export function AccentPicker({
   ];
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('catalog.form.color')}>
-      <Text style={[styles.label, { color: c.textPrimary }]}>{t('catalog.form.color')}</Text>
-      <View style={styles.grid}>
+    <View style={styles.block}>
+      <Text style={[styles.label, { color: c.textSecondary }]}>{t('catalog.form.color')}</Text>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('catalog.form.color')}
+        style={styles.grid}>
         {options.map((option) => {
           const selected = option.color === (value?.toUpperCase() ?? null);
           return (
@@ -91,11 +107,19 @@ export function AccentPicker({
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
               onPress={() => onChange(option.color)}
-              style={[styles.cell, { borderColor: c.primary }, selected && styles.selectedCell]}>
+              style={({ pressed }) => [
+                styles.swatchCell,
+                { borderColor: selected ? c.primary : c.background },
+                pressed && styles.pressed,
+              ]}>
               {option.color ? (
-                <View style={[styles.swatch, { backgroundColor: option.color }]} />
+                <View
+                  style={[styles.swatch, { backgroundColor: option.color, borderColor: c.border }]}
+                />
               ) : (
-                <Icon name="close-outline" color={c.primary} />
+                <View style={[styles.swatch, styles.none, { borderColor: c.primary }]}>
+                  <Icon name="close" size={18} color={c.primary} />
+                </View>
               )}
               {selected && (
                 <View style={[styles.check, { backgroundColor: c.primary }]}>
@@ -111,10 +135,16 @@ export function AccentPicker({
 }
 
 const styles = StyleSheet.create({
+  block: {
+    gap: spacing.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
+    ...typography.label,
   },
   grid: {
     flexDirection: 'row',
@@ -124,26 +154,41 @@ const styles = StyleSheet.create({
   cell: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selectedCell: {
-    borderWidth: 3,
+  pressed: {
+    opacity: 0.7,
+  },
+  swatchCell: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   swatch: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  none: {
+    borderStyle: 'dashed',
+    borderWidth: 1.5,
   },
   check: {
     position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    right: 0,
+    bottom: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

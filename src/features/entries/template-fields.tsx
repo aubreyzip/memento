@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { OptionGroup } from '@/components/option-group';
 import { TextField } from '@/components/text-field';
 import type { TemplateKey } from '@/domain/catalog';
@@ -14,7 +13,8 @@ import {
   type TemplateField,
 } from '@/domain/entry-templates';
 import { LIMITS } from '@/domain/limits';
-import { spacing } from '@/design-system/tokens';
+import { Icon } from '@/design-system/icons';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useTranslation } from '@/localization/localization-provider';
 import { pickDateTime } from '@/services/pickers/pick-date-time';
@@ -46,13 +46,16 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   const c = useThemeColors();
   return (
     <View style={styles.group}>
-      <Text style={[styles.label, { color: c.textPrimary }]}>{label}</Text>
+      <Text style={[styles.label, { color: c.textSecondary }]}>{label}</Text>
       {children}
     </View>
   );
 }
 
-/** A labeled button that opens a picker, plus a Clear button once a value is set. */
+/**
+ * A field that opens a picker: it looks like an input showing the value (or "Not set"), with a
+ * Clear control inside it once a value is set.
+ */
 function PickerField({
   label,
   valueText,
@@ -66,24 +69,35 @@ function PickerField({
   onPick: () => void;
   onClear: () => void;
 }) {
+  const c = useThemeColors();
   const { t } = useTranslation();
   const shown = valueText ?? t('entries.form.notSet');
   return (
     <Labeled label={label}>
-      <View style={styles.row}>
-        <Button
-          icon={icon}
-          label={shown}
+      <View style={[styles.picker, { borderColor: c.primary, backgroundColor: c.surface }]}>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={`${label}, ${shown}`}
           onPress={onPick}
-        />
+          style={({ pressed }) => [styles.pickerMain, pressed && styles.pressed]}>
+          <Icon name={icon} size={20} color={c.primary} />
+          <Text
+            style={[
+              typography.body,
+              styles.grow,
+              { color: valueText ? c.textPrimary : c.textSecondary },
+            ]}>
+            {shown}
+          </Text>
+        </Pressable>
         {valueText ? (
-          <Button
-            icon="close"
-            label={t('common.clear')}
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t('entries.form.clear', { field: label })}
             onPress={onClear}
-          />
+            style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
+            <Icon name="close-circle" size={22} color={c.textSecondary} />
+          </Pressable>
         ) : null}
       </View>
     </Labeled>
@@ -277,14 +291,20 @@ const EDITORS: Record<TemplateField, (props: EditorProps) => ReactNode> = {
 };
 
 /**
- * The template-dependent part of the entry form: the fields the template offers, plus any field
- * that already holds a value, so stored values stay visible and clearable (O-022).
+ * The fields the form shows for a template: the ones it offers, plus any field that already
+ * holds a value, so stored values stay visible and clearable (O-022).
  */
+export function shownTemplateFields(
+  template: TemplateKey | null,
+  values: TemplateValues,
+): TemplateField[] {
+  const offered = templateRule(template).fields;
+  return TEMPLATE_FIELDS.filter((field) => offered.includes(field) || HAS_VALUE[field](values));
+}
+
+/** The template-dependent part of the entry form (see `shownTemplateFields`). */
 export function TemplateFields(props: EditorProps) {
-  const offered = templateRule(props.template).fields;
-  const shown = TEMPLATE_FIELDS.filter(
-    (field) => offered.includes(field) || HAS_VALUE[field](props.values),
-  );
+  const shown = shownTemplateFields(props.template, props.values);
   return (
     <>
       {shown.map((field) => {
@@ -298,16 +318,36 @@ export function TemplateFields(props: EditorProps) {
 const styles = StyleSheet.create({
   group: {
     gap: spacing.xs,
-    alignItems: 'flex-start',
   },
   label: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.label,
   },
-  row: {
+  picker: {
+    minHeight: 48,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: radius.md,
+  },
+  pickerMain: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+  },
+  clear: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grow: {
+    flex: 1,
+  },
+  pressed: {
+    opacity: 0.6,
   },
   price: {
     flexDirection: 'row',

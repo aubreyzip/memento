@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
+import { EmptyState, FadeIn, LoadingView } from '@/components/feedback';
+import { Group, Screen, ScreenHeader, Section } from '@/components/layout';
 import type { Collection, CollectionType } from '@/domain/catalog';
+import { animateNextLayout, useReducedMotion } from '@/design-system/motion';
 import { spacing } from '@/design-system/tokens';
-import { useThemeColors } from '@/design-system/use-theme-colors';
 import { collectionTypeName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
 
@@ -13,33 +16,54 @@ import { collectionAccent, collectionIcon } from './catalog-display';
 import { useCatalogData } from './catalog-services';
 import { ListRow } from './list-row';
 
-/** The Collections area (FR-010): active collections, archived ones on request. */
+/**
+ * The Collections area (FR-010): the system Inbox on top, then active collections with their
+ * live entry counts; archived ones behind a quiet toggle at the end.
+ */
 export function CollectionsScreen() {
-  const c = useThemeColors();
   const { t } = useTranslation();
+  const reduced = useReducedMotion();
   const [showArchived, setShowArchived] = useState(false);
-  const { data } = useCatalogData(async ({ collections, collectionTypes, entries }) => ({
-    inboxCount: (await entries.listInbox({ archived: false })).length,
-    active: await collections.list({ archived: false }),
-    archived: await collections.list({ archived: true }),
-    types: new Map((await collectionTypes.listAll()).map((type) => [type.id, type])),
-  }));
+  const { data } = useCatalogData(async ({ collections, collectionTypes, entries }) => {
+    const activeCount = async (id: string) =>
+      (await entries.listInCollection(id, { archived: false })).length;
+    const withCounts = async (list: Collection[]) =>
+      Promise.all(
+        list.map(async (collection) => ({ collection, count: await activeCount(collection.id) })),
+      );
+    return {
+      inboxCount: (await entries.listInbox({ archived: false })).length,
+      active: await withCounts(await collections.list({ archived: false })),
+      archived: await withCounts(await collections.list({ archived: true })),
+      types: new Map((await collectionTypes.listAll()).map((type) => [type.id, type])),
+    };
+  });
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return <LoadingView />;
 
-  const row = (collection: Collection, type: CollectionType | undefined) => (
-    <ListRow
-      key={collection.id}
-      icon={collectionIcon(collection, type)}
-      title={collection.name}
-      subtitle={type ? collectionTypeName(type, t) : undefined}
-      accent={collectionAccent(collection, type)}
-      onPress={() => router.push(`/collection/${collection.id}`)}
-    />
-  );
+  const row = ({ collection, count }: { collection: Collection; count: number }) => {
+    const type: CollectionType | undefined = data.types.get(collection.typeId);
+    return (
+      <ListRow
+        key={collection.id}
+        icon={collectionIcon(collection, type)}
+        title={collection.name}
+        subtitle={type ? collectionTypeName(type, t) : undefined}
+        meta={t('collections.entryCount', { count })}
+        accent={collectionAccent(collection, type)}
+        onPress={() => router.push(`/collection/${collection.id}`)}
+      />
+    );
+  };
+
+  const toggleArchived = () => {
+    animateNextLayout(reduced);
+    setShowArchived((shown) => !shown);
+  };
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <Screen tab>
+      <ScreenHeader title={t('nav.collections')} />
       <View style={styles.actions}>
         <Button
           variant="filled"
@@ -47,72 +71,63 @@ export function CollectionsScreen() {
           label={t('collections.new')}
           onPress={() => router.push('/collection/new')}
         />
-        <Button
-          icon="options-outline"
-          label={t('collections.manageCatalog')}
-          onPress={() => router.push('/catalog')}
-        />
       </View>
 
-      {/* The Inbox is system-managed: listed first, never edited or deleted (FR-035). */}
-      <ListRow
-        icon="file-tray-outline"
-        title={t('inbox.title')}
-        subtitle={t('inbox.count', { count: data.inboxCount })}
-        onPress={() => router.push('/inbox')}
-      />
-      {data.active.length === 0 ? (
-        <Text style={[styles.empty, { color: c.textSecondary }]}>{t('collections.empty')}</Text>
-      ) : (
-        <View style={styles.list}>
-          {data.active.map((collection) => row(collection, data.types.get(collection.typeId)))}
-        </View>
-      )}
+      <FadeIn>
+        {/* The Inbox is system-managed: listed first, never edited or deleted (FR-035). */}
+        <Group>
+          <ListRow
+            icon="file-tray-outline"
+            title={t('inbox.title')}
+            subtitle={t('inbox.count', { count: data.inboxCount })}
+            onPress={() => router.push('/inbox')}
+          />
+        </Group>
+      </FadeIn>
 
-      <Button
-        label={showArchived ? t('collections.hideArchived') : t('collections.showArchived')}
-        icon={showArchived ? 'chevron-up' : 'chevron-down'}
-        onPress={() => setShowArchived((shown) => !shown)}
-      />
-      {showArchived && (
-        <View style={styles.list}>
-          <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-            {t('collections.archivedHeading')}
-          </Text>
-          {data.archived.length === 0 ? (
-            <Text style={{ color: c.textSecondary }}>{t('collections.noArchived')}</Text>
-          ) : (
-            data.archived.map((collection) => row(collection, data.types.get(collection.typeId)))
-          )}
-        </View>
-      )}
-    </ScrollView>
+      <FadeIn delay={60}>
+        {data.active.length === 0 ? (
+          <EmptyState icon="albums-outline" title={t('collections.empty')} />
+        ) : (
+          <Group>{data.active.map(row)}</Group>
+        )}
+      </FadeIn>
+
+      <Section>
+        <Button
+          variant="quiet"
+          label={showArchived ? t('collections.hideArchived') : t('collections.showArchived')}
+          icon={showArchived ? 'chevron-up' : 'chevron-down'}
+          onPress={toggleArchived}
+        />
+        {showArchived ? (
+          <Section label={t('collections.archivedHeading')}>
+            {data.archived.length === 0 ? (
+              <EmptyState compact icon="archive-outline" title={t('collections.noArchived')} />
+            ) : (
+              <Group>{data.archived.map(row)}</Group>
+            )}
+          </Section>
+        ) : null}
+      </Section>
+
+      {/* Setting up types and categories is occasional housekeeping, kept apart from the list. */}
+      <Section label={t('common.manage')}>
+        <Group>
+          <ActionRow
+            icon="options-outline"
+            label={t('collections.manageCatalog')}
+            onPress={() => router.push('/catalog')}
+          />
+        </Group>
+      </Section>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
   actions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
-  },
-  list: {
-    gap: spacing.sm,
-  },
-  empty: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginVertical: spacing.lg,
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: '600',
   },
 });

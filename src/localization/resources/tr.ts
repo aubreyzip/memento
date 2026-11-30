@@ -14,7 +14,6 @@ export const tr: PartialTranslationResource = {
   common: {
     cancel: 'Vazgeç',
     close: 'Kapat',
-    comingSoon: 'Yakında.',
     save: 'Kaydet',
     edit: 'Düzenle',
     delete: 'Sil',
@@ -26,6 +25,23 @@ export const tr: PartialTranslationResource = {
     remove: 'Kaldır',
     moveUp: '{{name}} öğesini yukarı taşı',
     moveDown: '{{name}} öğesini aşağı taşı',
+    manage: 'Yönet',
+    goBack: 'Geri dön',
+  },
+  home: {
+    yourCollections: 'Koleksiyonlarınız',
+    allCollections: 'Tüm koleksiyonlar',
+    createCollection: 'Koleksiyon oluştur',
+    noCollections:
+      'Bir kişi, bir yer veya bir proje için koleksiyon oluşturun; ayrıntıları bir arada dursun.',
+    inboxClear: 'Düzenlenmeyi bekleyen bir şey yok.',
+  },
+  search: {
+    placeholderTitle: 'Arama yolda',
+    placeholderBody:
+      'Tüm koleksiyonlarda başlıkları, notları, etiketleri ve yerleri arayabileceksiniz. O zamana kadar koleksiyonlarınıza veya gelen kutusuna göz atın.',
+    browseCollections: 'Koleksiyonlara göz at',
+    openInbox: 'Gelen kutusunu aç',
   },
   errors: {
     'name-required': 'Bir ad girin.',
@@ -68,6 +84,7 @@ export const tr: PartialTranslationResource = {
     hideArchived: 'Arşivlenenleri gizle',
     archivedHeading: 'Arşivlenen koleksiyonlar',
     noArchived: 'Arşivlenen koleksiyon yok.',
+    entryCount: 'Kayıt sayısı: {{count}}',
     form: {
       newTitle: 'Yeni koleksiyon',
       editTitle: 'Koleksiyonu düzenle',
@@ -87,6 +104,7 @@ export const tr: PartialTranslationResource = {
     heading: 'Kayıtlar',
     new: 'Yeni kayıt',
     empty: 'Henüz kayıt yok.',
+    emptyBody: 'Burada hatırlamak istediğiniz ilk ayrıntıyı ekleyin.',
     showArchived: 'Arşivlenen kayıtları göster',
     hideArchived: 'Arşivlenen kayıtları gizle',
     noArchived: 'Arşivlenen kayıt yok.',
@@ -159,14 +177,16 @@ export const tr: PartialTranslationResource = {
     },
     detail: {
       archivedNotice: 'Bu kayıt arşivlendi.',
-      priority: 'Öncelik: {{value}}',
       field: '{{label}}: {{value}}',
-      repeats: 'Tekrar: {{value}}',
-      next: 'Sonraki: {{date}}',
-      price: 'Fiyat: {{value}}',
-      location: 'Konum: {{value}}',
       links: 'Bağlantılar',
       tags: 'Etiketler',
+    },
+    facts: {
+      priority: 'Öncelik',
+      repeats: 'Tekrar',
+      next: 'Sonraki',
+      price: 'Fiyat',
+      location: 'Konum',
     },
     delete: {
       title: 'Bu kayıt silinsin mi?',
@@ -231,9 +251,12 @@ export const tr: PartialTranslationResource = {
     savedCollection: '{{name}} koleksiyonuna kaydedildi.',
     another: 'Bir tane daha',
     done: 'Bitti',
+    placeholder: 'Neyi hatırlamak istiyorsunuz?',
   },
   photos: {
     heading: 'Fotoğraflar ({{count}} / {{max}})',
+    label: 'Fotoğraflar',
+    count: '{{count}} / {{max}}',
     add: 'Fotoğraf ekle',
     photo: 'Fotoğraf {{index}} / {{count}}',
     unavailable: 'Bu fotoğraf bu cihazda açılamıyor.',
@@ -249,6 +272,9 @@ export const tr: PartialTranslationResource = {
     empty: 'Gelen kutusu boş. Bir şeyi kaydedip sonra düzenlemek için Hızlı Ekle (+) kullanın.',
     count: 'Kayıt sayısı: {{count}}',
     open: 'Gelen kutusu ({{count}})',
+    intro: 'Hızlıca kaydettiğiniz şeyler. Hazır olduğunuzda her birini yerine yerleştirin.',
+    capturedOn: '{{date}} tarihinde kaydedildi',
+    assignEntry: '{{title}} kaydını yerleştir',
   },
   startup: {
     loading: 'Memento açılıyor',
@@ -314,5 +340,10 @@ export const tr: PartialTranslationResource = {
       code: 'Para birimi kodu',
       saveCode: 'Para birimi kodunu kaydet',
     },
+    data: {
+      label: 'Verileriniz',
+      body: "Kaydettiğiniz her şey bu cihazda, şifrelenmiş olarak kalır. Memento'nun hesabı ya da bulutu yoktur ve hiçbir yere bir şey göndermez.",
+    },
+    version: 'Sürüm {{version}}',
   },
 };

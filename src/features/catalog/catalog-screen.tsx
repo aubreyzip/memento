@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { InlineMessage, LoadingView } from '@/components/feedback';
+import { Group, Screen, Section } from '@/components/layout';
 import { Icon, type IconName } from '@/design-system/icons';
 import { spacing } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
@@ -30,7 +32,6 @@ type Item = {
 
 /** Collection types and categories: open, add, and reorder (FR-012, FR-021, FR-027). */
 export function CatalogScreen() {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const services = useCatalogServices();
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function CatalogScreen() {
     categories: await categories.listAll(),
   }));
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return <LoadingView />;
 
   const badges = (isSystem: boolean, archivedAt: string | null, extra?: string) =>
     [
@@ -80,50 +81,54 @@ export function CatalogScreen() {
   };
 
   const section = (kind: CatalogKind, heading: string, addLabel: string, items: Item[]) => (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: c.textPrimary }]}>
-        {heading}
-      </Text>
-      {items.map((item, index) => (
-        <ListRow
-          key={item.id}
-          icon={item.icon}
-          title={item.title}
-          badges={item.badges}
-          accent={item.accent}
-          onPress={() => router.push(`/catalog/${kind}/${item.id}`)}
-          trailing={
-            <View style={styles.moves}>
-              <MoveButton
-                icon="chevron-up"
-                label={t('common.moveUp', { name: item.title })}
-                disabled={index === 0}
-                onPress={() => move(kind, items, index, -1)}
-              />
-              <MoveButton
-                icon="chevron-down"
-                label={t('common.moveDown', { name: item.title })}
-                disabled={index === items.length - 1}
-                onPress={() => move(kind, items, index, 1)}
-              />
-            </View>
-          }
+    <Section
+      label={heading}
+      trailing={
+        <Button
+          variant="quiet"
+          size="small"
+          icon="add"
+          label={addLabel}
+          onPress={() => router.push(`/catalog/${kind}/new`)}
         />
-      ))}
-      <Button icon="add" label={addLabel} onPress={() => router.push(`/catalog/${kind}/new`)} />
-    </View>
+      }>
+      <Group>
+        {items.map((item, index) => (
+          <ListRow
+            key={item.id}
+            icon={item.icon}
+            title={item.title}
+            badges={item.badges}
+            accent={item.accent}
+            onPress={() => router.push(`/catalog/${kind}/${item.id}`)}
+            trailing={
+              <View style={styles.moves}>
+                <MoveButton
+                  icon="chevron-up"
+                  label={t('common.moveUp', { name: item.title })}
+                  disabled={index === 0}
+                  onPress={() => move(kind, items, index, -1)}
+                />
+                <MoveButton
+                  icon="chevron-down"
+                  label={t('common.moveDown', { name: item.title })}
+                  disabled={index === items.length - 1}
+                  onPress={() => move(kind, items, index, 1)}
+                />
+              </View>
+            }
+          />
+        ))}
+      </Group>
+    </Section>
   );
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {error}
-        </Text>
-      ) : null}
+    <Screen>
+      {error ? <InlineMessage message={error} /> : null}
       {section('type', t('catalog.typesHeading'), t('catalog.newType'), typeItems)}
       {section('category', t('catalog.categoriesHeading'), t('catalog.newCategory'), categoryItems)}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -153,34 +158,17 @@ function MoveButton({
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.xl,
-  },
-  section: {
-    gap: spacing.sm,
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
   moves: {
     flexDirection: 'row',
+    paddingRight: spacing.xs,
   },
   move: {
-    width: 48,
+    width: 44,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabled: {
     opacity: 0.3,
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
   },
 });

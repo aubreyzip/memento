@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { InlineMessage, LoadingView } from '@/components/feedback';
+import { Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
 import { TextField } from '@/components/text-field';
 import type { Category, Collection } from '@/domain/catalog';
 import { assignedTo, INBOX } from '@/domain/entry-placement';
 import { DomainError } from '@/domain/errors';
 import { LIMITS } from '@/domain/limits';
-import { spacing } from '@/design-system/tokens';
+import { Icon } from '@/design-system/icons';
+import { animateNextLayout, motion, useReducedMotion } from '@/design-system/motion';
+import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
@@ -20,17 +24,16 @@ import { useTranslation } from '@/localization/localization-provider';
 const INBOX_CHOICE = 'inbox';
 
 /**
- * Quick Capture (UC-05, FR-030): a title, an optional description, and optionally a collection
- * and category. Without a choice the entry goes to the Inbox, unsorted (B-007).
+ * Quick Capture (UC-05, FR-030): the title is focused at once; a description, a collection, and
+ * a category are optional. Without a choice the entry goes to the Inbox, unsorted (B-007).
  */
 export function CaptureScreen() {
-  const c = useThemeColors();
   const { data } = useCatalogData(async ({ collections, categories }) => ({
     collections: await collections.list({ archived: false }),
     categories: (await categories.listAll()).filter((category) => !category.archivedAt),
   }));
 
-  if (!data) return <View style={[styles.fill, { backgroundColor: c.background }]} />;
+  if (!data) return <LoadingView />;
   return <CaptureForm collections={data.collections} categories={data.categories} />;
 }
 
@@ -41,9 +44,9 @@ function CaptureForm({
   collections: Collection[];
   categories: Category[];
 }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const { entries } = useCatalogServices();
+  const reduced = useReducedMotion();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -58,6 +61,12 @@ function CaptureForm({
     setTitle('');
     setDescription('');
     setSaved(null);
+  };
+
+  const chooseDestination = (next: string) => {
+    // The category row appears or disappears with the choice.
+    if ((next === INBOX_CHOICE) !== (destination === INBOX_CHOICE)) animateNextLayout(reduced);
+    setDestination(next);
   };
 
   const save = async () => {
@@ -82,27 +91,28 @@ function CaptureForm({
     }
   };
 
-  if (saved) {
-    return (
-      <View style={[styles.fill, styles.confirmation, { backgroundColor: c.background }]}>
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={[styles.confirmationText, { color: c.textPrimary }]}>
-          {saved}
-        </Text>
-        <View style={styles.actions}>
-          <Button icon="add" label={t('capture.another')} onPress={reset} />
-          <Button variant="filled" label={t('capture.done')} onPress={() => router.back()} />
-        </View>
-      </View>
-    );
-  }
+  if (saved) return <Confirmation message={saved} onAnother={reset} />;
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <Screen
+      footer={
+        <>
+          <Button variant="quiet" label={t('common.cancel')} onPress={() => router.back()} />
+          <Button
+            stretch
+            variant="filled"
+            icon="checkmark"
+            label={t('common.save')}
+            onPress={save}
+            disabled={saving}
+          />
+        </>
+      }>
       <TextField
+        size="large"
+        autoFocus
         label={t('entries.form.title')}
+        placeholder={t('capture.placeholder')}
         value={title}
         onChangeText={setTitle}
         error={titleError}
@@ -116,9 +126,9 @@ function CaptureForm({
         maxLength={LIMITS.description}
       />
       {collections.length > 0 ? (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('capture.destination')}</Text>
+        <Section label={t('capture.destination')}>
           <OptionGroup
+            layout="scroll"
             accessibilityLabel={t('capture.destination')}
             options={[
               { value: INBOX_CHOICE, label: t('inbox.title') },
@@ -128,14 +138,14 @@ function CaptureForm({
               })),
             ]}
             value={destination}
-            onChange={setDestination}
+            onChange={chooseDestination}
           />
-        </View>
+        </Section>
       ) : null}
       {destination !== INBOX_CHOICE ? (
-        <View style={styles.group}>
-          <Text style={[styles.label, { color: c.textPrimary }]}>{t('capture.category')}</Text>
+        <Section label={t('capture.category')}>
           <OptionGroup
+            layout="scroll"
             accessibilityLabel={t('capture.category')}
             options={categories.map((category) => ({
               value: category.id,
@@ -144,50 +154,73 @@ function CaptureForm({
             value={categoryId}
             onChange={setCategoryId}
           />
-        </View>
+        </Section>
       ) : null}
-      {formError ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {formError}
-        </Text>
-      ) : null}
+      {formError ? <InlineMessage message={formError} /> : null}
+    </Screen>
+  );
+}
+
+/** "Saved" with a check that scales in (still when motion is reduced), and what to do next. */
+function Confirmation({ message, onAnother }: { message: string; onAnother: () => void }) {
+  const c = useThemeColors();
+  const { t } = useTranslation();
+  const reduced = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(0.6));
+
+  useEffect(() => {
+    if (reduced) {
+      scale.setValue(1);
+      return;
+    }
+    const animation = Animated.timing(scale, {
+      toValue: 1,
+      duration: motion.enter,
+      easing: Easing.out(Easing.back(1.6)),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [reduced, scale]);
+
+  return (
+    <View style={[styles.confirmation, { backgroundColor: c.background }]}>
+      <Animated.View style={[styles.check, { backgroundColor: c.primary, transform: [{ scale }] }]}>
+        <Icon name="checkmark" size={36} color={c.onPrimary} />
+      </Animated.View>
+      <Text
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={[styles.confirmationText, { color: c.textPrimary }]}>
+        {message}
+      </Text>
       <View style={styles.actions}>
-        <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
-        <Button label={t('common.cancel')} onPress={() => router.back()} />
+        <Button icon="add" label={t('capture.another')} onPress={onAnother} />
+        <Button variant="filled" label={t('capture.done')} onPress={() => router.back()} />
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  group: {
-    gap: spacing.xs,
-    alignItems: 'flex-start',
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
   confirmation: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.lg,
     padding: spacing.lg,
   },
+  check: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   confirmationText: {
-    fontSize: 18,
-    fontWeight: '600',
+    ...typography.title,
+    fontSize: 22,
+    lineHeight: 29,
     textAlign: 'center',
   },
   actions: {

@@ -96,4 +96,42 @@ export const spacing = {
   md: 16,
   lg: 24,
   xl: 32,
+  xxl: 48,
+} as const;
+
+/** Corner radii. Grouped sheets use `lg`; chips and buttons are fully rounded (`pill`). */
+export const radius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  pill: 999,
+} as const;
+
+/**
+ * Font families. `display` is the platform serif (Noto Serif on Android): titles only, for the
+ * "keepsake notebook" voice. No font files are bundled. Body text uses the system sans.
+ */
+export const fonts = {
+  display: 'serif',
+} as const;
+
+/**
+ * Type scale. Every text style in the app comes from here. No style uses `textTransform`, because
+ * Android uppercases the Turkish dotless/dotted i incorrectly.
+ */
+export const typography = {
+  /** Tab screen titles and the wordmark. */
+  display: { fontFamily: fonts.display, fontSize: 32, lineHeight: 40, fontWeight: '700' },
+  /** Detail screen titles (an entry, a collection). */
+  title: { fontFamily: fonts.display, fontSize: 26, lineHeight: 33, fontWeight: '700' },
+  /** Section headings inside a screen. */
+  heading: { fontSize: 17, lineHeight: 23, fontWeight: '700' },
+  /** Small labels above groups and fields. */
+  label: { fontSize: 13, lineHeight: 18, fontWeight: '700', letterSpacing: 0.3 },
+  /** List row titles. */
+  rowTitle: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  body: { fontSize: 16, lineHeight: 24 },
+  bodySmall: { fontSize: 14, lineHeight: 20 },
+  caption: { fontSize: 13, lineHeight: 18 },
 } as const;

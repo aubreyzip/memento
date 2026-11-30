@@ -1,9 +1,11 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
-import { spacing } from '@/design-system/tokens';
+import { ActionRow } from '@/components/action-row';
+import { EmptyState, InlineMessage } from '@/components/feedback';
+import { Group, Screen } from '@/components/layout';
+import { radius, spacing } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
@@ -39,14 +41,16 @@ export function PhotoViewerScreen({ id }: { id: string }) {
     ]);
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
+    <Screen>
       <Stack.Screen options={{ title: t('photos.viewerTitle') }} />
       {!data ? null : !attachment ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
       ) : uri === undefined ? (
-        <ActivityIndicator color={c.primary} />
+        <View style={[styles.placeholder, { backgroundColor: c.surface }]}>
+          <ActivityIndicator color={c.primary} />
+        </View>
       ) : uri === null ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('photos.unavailable')}</Text>
+        <EmptyState icon="alert-circle-outline" title={t('photos.unavailable')} />
       ) : (
         <Image
           source={{ uri }}
@@ -56,39 +60,26 @@ export function PhotoViewerScreen({ id }: { id: string }) {
           style={[styles.image, { aspectRatio: attachment.width / attachment.height }]}
         />
       )}
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {error}
-        </Text>
-      ) : null}
+      {error ? <InlineMessage message={error} /> : null}
       {attachment ? (
-        <View style={styles.actions}>
-          <Button icon="trash-outline" label={t('photos.delete')} onPress={confirmDelete} />
-        </View>
+        <Group>
+          <ActionRow icon="trash-outline" label={t('photos.delete')} onPress={confirmDelete} />
+        </Group>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
   image: {
     width: '100%',
+    borderRadius: radius.md,
   },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+  placeholder: {
+    height: 240,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
   },
 });

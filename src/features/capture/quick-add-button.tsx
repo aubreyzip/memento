@@ -1,15 +1,18 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { spacing } from '@/design-system/tokens';
+import { Icon } from '@/design-system/icons';
+import { motion } from '@/design-system/motion';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useTranslation } from '@/localization/localization-provider';
 
 /**
- * Global Quick Add entry point (B-008): shown in the header of every primary area and opens the
- * Quick Capture modal (UC-05).
+ * Global Quick Add (B-008, PRD §5.2 "Capture first"): an extended floating button above the tab
+ * bar on every primary area, in thumb reach, that opens Quick Capture (UC-05). Its visible
+ * label is its accessible name.
  */
-export function QuickAddButton() {
+export function QuickAddButton({ bottom }: { bottom: number }) {
   const c = useThemeColors();
   const { t } = useTranslation();
 
@@ -17,28 +20,37 @@ export function QuickAddButton() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('quickAdd.label')}
-      hitSlop={spacing.sm}
       onPress={() => router.push('/capture')}
-      style={[styles.button, { backgroundColor: c.primary }]}>
-      <Text style={[styles.plus, { color: c.onPrimary }]} importantForAccessibility="no">
-        +
-      </Text>
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: c.primary, bottom },
+        pressed && styles.pressed,
+      ]}>
+      <Icon name="add" size={24} color={c.onPrimary} />
+      <Text style={[styles.label, { color: c.onPrimary }]}>{t('quickAdd.label')}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    position: 'absolute',
+    right: spacing.md,
+    minHeight: 56,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
+    borderRadius: radius.lg,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: spacing.md,
+    gap: spacing.sm,
+    // Android elevation is a shadow, the one depth cue in the app: the button floats over lists.
+    elevation: 4,
   },
-  plus: {
-    fontSize: 26,
-    lineHeight: 28,
-    fontWeight: '600',
+  pressed: {
+    transform: [{ scale: motion.pressedScale }],
+    opacity: 0.9,
+  },
+  label: {
+    ...typography.rowTitle,
   },
 });

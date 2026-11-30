@@ -1,13 +1,15 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/button';
+import { EmptyState, InlineMessage, LoadingView } from '@/components/feedback';
+import { Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
 import type { Category, Collection } from '@/domain/catalog';
 import type { Entry } from '@/domain/entries';
 import { assignedTo } from '@/domain/entry-placement';
-import { spacing } from '@/design-system/tokens';
+import { typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
@@ -20,7 +22,6 @@ import { useTranslation } from '@/localization/localization-provider';
  * half-assigned (B-006); the status follows O-021.
  */
 export function AssignEntryScreen({ id }: { id: string }) {
-  const c = useThemeColors();
   const { t } = useTranslation();
   const { data } = useCatalogData(async ({ entries, collections, categories }) => ({
     entry: await entries.get(id),
@@ -34,13 +35,22 @@ export function AssignEntryScreen({ id }: { id: string }) {
     <>
       <Stack.Screen options={{ title }} />
       {!data ? (
-        <View style={[styles.fill, { backgroundColor: c.background }]} />
+        <LoadingView />
       ) : !data.entry ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>{t('errors.not-found')}</Text>
+        <Screen>
+          <EmptyState icon="help-circle-outline" title={t('errors.not-found')} />
+        </Screen>
       ) : data.collections.length === 0 ? (
-        <Text style={[styles.message, { color: c.textSecondary }]}>
-          {t('entries.noCollections')}
-        </Text>
+        <Screen>
+          <EmptyState icon="albums-outline" title={t('entries.noCollections')}>
+            <Button
+              variant="filled"
+              icon="add"
+              label={t('collections.new')}
+              onPress={() => router.push('/collection/new')}
+            />
+          </EmptyState>
+        </Screen>
       ) : (
         <AssignForm
           entry={data.entry}
@@ -90,18 +100,30 @@ function AssignForm({
   };
 
   return (
-    <ScrollView style={{ backgroundColor: c.background }} contentContainerStyle={styles.content}>
-      <View style={styles.group}>
-        <Text style={[styles.label, { color: c.textPrimary }]}>{t('entries.collection')}</Text>
+    <Screen
+      footer={
+        <Button
+          stretch
+          variant="filled"
+          icon="checkmark"
+          label={t('common.save')}
+          onPress={save}
+          disabled={saving}
+        />
+      }>
+      {/* What is being placed, so the choice below has its subject in view. */}
+      <Text style={[typography.title, { color: c.textPrimary }]} numberOfLines={3}>
+        {entry.title}
+      </Text>
+      <Section label={t('entries.collection')}>
         <OptionGroup
           accessibilityLabel={t('entries.collection')}
           options={collections.map((item) => ({ value: item.id, label: item.name }))}
           value={collectionId}
           onChange={setCollectionId}
         />
-      </View>
-      <View style={styles.group}>
-        <Text style={[styles.label, { color: c.textPrimary }]}>{t('entries.form.category')}</Text>
+      </Section>
+      <Section label={t('entries.form.category')}>
         <OptionGroup
           accessibilityLabel={t('entries.form.category')}
           options={offered.map((cat) => ({ value: cat.id, label: categoryName(cat, t) }))}
@@ -113,43 +135,14 @@ function AssignForm({
             {t('entries.statusResetHint')}
           </Text>
         ) : null}
-      </View>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.primary }]}>
-          {error}
-        </Text>
-      ) : null}
-      <Button variant="filled" label={t('common.save')} onPress={save} disabled={saving} />
-    </ScrollView>
+      </Section>
+      {error ? <InlineMessage message={error} /> : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.lg,
-  },
-  group: {
-    gap: spacing.xs,
-    alignItems: 'flex-start',
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
   hint: {
-    fontSize: 14,
-  },
-  message: {
-    padding: spacing.lg,
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  error: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...typography.caption,
   },
 });

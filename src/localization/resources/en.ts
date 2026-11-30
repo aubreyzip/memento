@@ -9,7 +9,6 @@ export const en = {
   common: {
     cancel: 'Cancel',
     close: 'Close',
-    comingSoon: 'Coming soon.',
     save: 'Save',
     edit: 'Edit',
     delete: 'Delete',
@@ -21,6 +20,23 @@ export const en = {
     remove: 'Remove',
     moveUp: 'Move {{name}} up',
     moveDown: 'Move {{name}} down',
+    manage: 'Manage',
+    goBack: 'Go back',
+  },
+  home: {
+    yourCollections: 'Your collections',
+    allCollections: 'All collections',
+    createCollection: 'Create a collection',
+    noCollections:
+      'Make a collection for a person, a place, or a project to keep its details together.',
+    inboxClear: 'Nothing is waiting to be sorted.',
+  },
+  search: {
+    placeholderTitle: 'Search is on its way',
+    placeholderBody:
+      'You will be able to search titles, notes, tags, and places across every collection. Until then, browse your collections or the Inbox.',
+    browseCollections: 'Browse collections',
+    openInbox: 'Open the Inbox',
   },
   errors: {
     'name-required': 'Enter a name.',
@@ -62,6 +78,7 @@ export const en = {
     hideArchived: 'Hide archived',
     archivedHeading: 'Archived collections',
     noArchived: 'No archived collections.',
+    entryCount: 'Entries: {{count}}',
     form: {
       newTitle: 'New collection',
       editTitle: 'Edit collection',
@@ -81,6 +98,7 @@ export const en = {
     heading: 'Entries',
     new: 'New entry',
     empty: 'No entries yet.',
+    emptyBody: 'Add the first detail you want to remember here.',
     showArchived: 'Show archived entries',
     hideArchived: 'Hide archived entries',
     noArchived: 'No archived entries.',
@@ -153,14 +171,16 @@ export const en = {
     },
     detail: {
       archivedNotice: 'This entry is archived.',
-      priority: 'Priority: {{value}}',
       field: '{{label}}: {{value}}',
-      repeats: 'Repeats: {{value}}',
-      next: 'Next: {{date}}',
-      price: 'Price: {{value}}',
-      location: 'Location: {{value}}',
       links: 'Links',
       tags: 'Tags',
+    },
+    facts: {
+      priority: 'Priority',
+      repeats: 'Repeats',
+      next: 'Next',
+      price: 'Price',
+      location: 'Location',
     },
     delete: {
       title: 'Delete this entry?',
@@ -225,9 +245,12 @@ export const en = {
     savedCollection: 'Saved to {{name}}.',
     another: 'Capture another',
     done: 'Done',
+    placeholder: 'What do you want to remember?',
   },
   photos: {
     heading: 'Photos ({{count}} of {{max}})',
+    label: 'Photos',
+    count: '{{count}} of {{max}}',
     add: 'Add photos',
     photo: 'Photo {{index}} of {{count}}',
     unavailable: "This photo can't be opened on this device.",
@@ -243,6 +266,9 @@ export const en = {
     empty: 'The Inbox is empty. Use Quick Add (+) to capture something and sort it later.',
     count: 'Entries: {{count}}',
     open: 'Inbox ({{count}})',
+    intro: 'Things you captured quickly. Give each one a home when you are ready.',
+    capturedOn: 'Captured {{date}}',
+    assignEntry: 'Assign {{title}}',
   },
   startup: {
     loading: 'Opening Memento',
@@ -308,6 +334,11 @@ export const en = {
       code: 'Currency code',
       saveCode: 'Save currency code',
     },
+    data: {
+      label: 'Your data',
+      body: 'Everything you save stays on this device, encrypted. Memento has no account and no cloud, and it sends nothing anywhere.',
+    },
+    version: 'Version {{version}}',
   },
 } as const;
 

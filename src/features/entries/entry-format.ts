@@ -9,6 +9,17 @@ import type { TranslationKey } from '@/localization/i18n';
 export const formatDate = (date: string, language: SupportedLanguage) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(localDate(date));
 
+/** A UTC instant as a short local day, e.g. "Nov 29" (with the year when it is not this year). */
+export function formatDay(instant: string, language: SupportedLanguage, now = new Date()) {
+  const date = new Date(instant);
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return new Intl.DateTimeFormat(language, {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(date);
+}
+
 /** A UTC instant as a local time of day. */
 export const formatTime = (instant: string, language: SupportedLanguage) =>
   new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(new Date(instant));
