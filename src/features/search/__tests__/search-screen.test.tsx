@@ -1,0 +1,123 @@
+import { router } from 'expo-router';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { Alert } from 'react-native';
+
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
+
+// The real layout runs the encrypted startup; tests use the fake device storage instead.
+jest.mock('../../../database/bootstrap/start-database', () => {
+  const { FakeEncryptedStorage } = jest.requireActual(
+    '../../../database/testing/fake-encrypted-storage',
+  );
+  const { openEncryptedDatabase } = jest.requireActual(
+    '../../../database/bootstrap/open-encrypted-database',
+  );
+  return { startDatabase: () => openEncryptedDatabase(new FakeEncryptedStorage().dependencies()) };
+});
+
+jest.mock('../../../services/ids/random-uuid', () => ({
+  randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
+}));
+
+async function renderApp() {
+  await renderRouter('./src/app', { initialUrl: '/' });
+  await screen.findByLabelText('Home');
+}
+
+/** Saves a title through Quick Capture, to the Inbox, and closes the confirmation. */
+async function capture(title: string) {
+  await fireEvent.press(screen.getByRole('button', { name: 'Quick Add' }));
+  await fireEvent.changeText(await screen.findByLabelText('Title'), title);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+}
+
+/** Creates a collection with one General Notes entry; leaves the collection screen open. */
+async function collectionWithEntry(name: string, title: string) {
+  await fireEvent.press(screen.getByLabelText('Collections'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'New collection' }));
+  await fireEvent.changeText(await screen.findByLabelText('Name'), name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('header', { name });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'New entry' }));
+  await fireEvent.changeText(await screen.findByLabelText('Title'), title);
+  await fireEvent.press(screen.getByRole('radio', { name: 'General Notes' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('header', { name: title });
+  await act(() => router.back());
+  await screen.findByRole('header', { name });
+}
+
+async function openSearch() {
+  await act(() => router.navigate('/search'));
+  await screen.findByRole('header', { name: 'Search' });
+}
+
+async function type(text: string) {
+  await fireEvent.changeText(screen.getByLabelText('Search entries'), text);
+}
+
+describe('Search screen', () => {
+  beforeEach(() => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('explains what it covers before anything is typed, and links to browsing', async () => {
+    await renderApp();
+    await openSearch();
+
+    expect(screen.getByText('Find something you kept')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open the Inbox' }));
+    expect(screen).toHavePathname('/inbox');
+  });
+
+  it('finds entries in collections and the Inbox, says where each lives, and opens one', async () => {
+    await renderApp();
+    await capture('Teahouse, synthetic');
+    await collectionWithEntry('Synthetic Garden', 'Synthetic Teapot');
+    await openSearch();
+
+    await type('TEA');
+
+    expect(await screen.findByText('Matches: 2')).toBeOnTheScreen();
+    // A title that starts with the word ranks above one where a later word does; each row says
+    // where the entry lives.
+    const rows = screen.getAllByRole('button', { name: /, (Inbox|Synthetic Garden)/ });
+    expect(rows.map((row) => row.props.accessibilityLabel)).toEqual([
+      'Teahouse, synthetic, Inbox',
+      'Synthetic Teapot, Synthetic Garden · General Notes',
+    ]);
+
+    await fireEvent.press(rows[1]);
+    expect(await screen.findByRole('header', { name: 'Synthetic Teapot' })).toBeOnTheScreen();
+  });
+
+  it('offers real ways out when nothing matches, including archived entries on request', async () => {
+    await renderApp();
+    await collectionWithEntry('Synthetic Attic', 'Synthetic tea chest');
+    await fireEvent.press(screen.getByRole('button', { name: 'Archive' }));
+    await screen.findByText(/This collection is archived/);
+    await openSearch();
+
+    await type('chest');
+
+    expect(await screen.findByText('Nothing matches')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Include archived' }));
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Synthetic tea chest, Synthetic Attic · General Notes, Archived collection',
+      }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Matches: 1')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+    // Including archived entries is a filter, so the search still runs without words.
+    expect(await screen.findByText('Matches: 1')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Search entries').props.value).toBe('');
+  });
+});

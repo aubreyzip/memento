@@ -32,11 +32,24 @@ export const en = {
     inboxClear: 'Nothing is waiting to be sorted.',
   },
   search: {
-    placeholderTitle: 'Search is on its way',
-    placeholderBody:
-      'You will be able to search titles, notes, tags, and places across every collection. Until then, browse your collections or the Inbox.',
+    fieldLabel: 'Search entries',
+    fieldPlaceholder: 'Titles, notes, places, tags',
+    clear: 'Clear search',
+    idleTitle: 'Find something you kept',
+    idleBody:
+      'Search looks through titles, notes, places, and tags in every collection and the Inbox. Archived entries are left out unless you include them.',
     browseCollections: 'Browse collections',
     openInbox: 'Open the Inbox',
+    count: 'Matches: {{count}}',
+    capped: 'Showing the best {{limit}} matches. Add a word or a filter to narrow the search.',
+    noMatches: 'Nothing matches',
+    noMatchesWords: 'Every word has to appear in the title, notes, place, or tags of an entry.',
+    noMatchesFilters: 'No entry fits these filters.',
+    includeArchived: 'Include archived',
+    clearFilters: 'Clear filters',
+    failed: 'Search did not work this time. Nothing was changed.',
+    retry: 'Try again',
+    archivedCollection: 'Archived collection',
   },
   errors: {
     'name-required': 'Enter a name.',

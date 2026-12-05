@@ -105,8 +105,12 @@ export function normalizeSearchQuery(query: SearchQuery): SearchQuery {
 
 /** True when the query has words or a filter, so there is something to search for. */
 export function isSearchActive(query: SearchQuery): boolean {
+  return searchTerms(query.text).length > 0 || hasSearchFilters(query);
+}
+
+/** True when any filter differs from `EMPTY_SEARCH` (the words do not count). */
+export function hasSearchFilters(query: SearchQuery): boolean {
   return (
-    searchTerms(query.text).length > 0 ||
     query.scope.kind !== 'everywhere' ||
     query.categoryId !== null ||
     query.statuses.length > 0 ||

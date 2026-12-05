@@ -37,11 +37,26 @@ export const tr: PartialTranslationResource = {
     inboxClear: 'Düzenlenmeyi bekleyen bir şey yok.',
   },
   search: {
-    placeholderTitle: 'Arama yolda',
-    placeholderBody:
-      'Tüm koleksiyonlarda başlıkları, notları, etiketleri ve yerleri arayabileceksiniz. O zamana kadar koleksiyonlarınıza veya gelen kutusuna göz atın.',
+    fieldLabel: 'Kayıtlarda ara',
+    fieldPlaceholder: 'Başlık, not, yer, etiket',
+    clear: 'Aramayı temizle',
+    idleTitle: 'Sakladığınız bir şeyi bulun',
+    idleBody:
+      'Arama, tüm koleksiyonlarda ve gelen kutusunda başlıklara, notlara, yerlere ve etiketlere bakar. Arşivlenen kayıtlar, siz dahil etmedikçe aranmaz.',
     browseCollections: 'Koleksiyonlara göz at',
     openInbox: 'Gelen kutusunu aç',
+    count: 'Eşleşen: {{count}}',
+    capped:
+      'En iyi {{limit}} eşleşme gösteriliyor. Aramayı daraltmak için bir sözcük veya filtre ekleyin.',
+    noMatches: 'Eşleşen bir şey yok',
+    noMatchesWords:
+      'Her sözcük bir kaydın başlığında, notlarında, yerinde veya etiketlerinde geçmeli.',
+    noMatchesFilters: 'Bu filtrelere uyan kayıt yok.',
+    includeArchived: 'Arşivlenenleri dahil et',
+    clearFilters: 'Filtreleri temizle',
+    failed: 'Arama bu kez çalışmadı. Hiçbir şey değişmedi.',
+    retry: 'Tekrar dene',
+    archivedCollection: 'Arşivlenen koleksiyon',
   },
   errors: {
     'name-required': 'Bir ad girin.',

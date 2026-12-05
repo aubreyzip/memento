@@ -1,4 +1,4 @@
 import { SearchScreen } from '@/features/search/search-screen';
 
-/** Search. The search itself is built in Phase 4. */
+/** Search across every collection and the Inbox (FR-072 to FR-074). */
 export default SearchScreen;
