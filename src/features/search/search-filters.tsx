@@ -70,7 +70,7 @@ export function SearchFilters({
 
   return (
     <View style={styles.filters}>
-      <View accessibilityLabel={t('search.filtersLabel')}>
+      <View accessibilityRole="toolbar" accessibilityLabel={t('search.filtersLabel')}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

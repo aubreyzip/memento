@@ -51,6 +51,8 @@ export function SearchField({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('search.clear')}
+          // The box's border takes 2 dp, so the slop keeps the target at 48 dp.
+          hitSlop={1}
           onPress={() => onChangeText('')}
           style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
           <Icon name="close-circle" size={20} color={c.primary} />
