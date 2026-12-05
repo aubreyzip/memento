@@ -17,6 +17,7 @@ import {
 } from '@/repositories/collection-repository';
 import { SqliteEntryRepository, type EntryRepository } from '@/repositories/entry-repository';
 import type { RepositoryDeps } from '@/repositories/repository-deps';
+import { SqliteSearchRepository, type SearchRepository } from '@/repositories/search-repository';
 
 /** The repositories the collection, catalog, and entry screens use. Screens never see SQL. */
 export type CatalogServices = {
@@ -24,6 +25,8 @@ export type CatalogServices = {
   categories: CategoryRepository;
   collections: CollectionRepository;
   entries: EntryRepository;
+  /** Search across assigned and Inbox entries (FR-072 to FR-074). */
+  search: SearchRepository;
   /** Photos, and deletions that must also remove photo files (entries, collections). */
   photos: PhotoService;
 };
@@ -40,6 +43,7 @@ export function createCatalogServices(
     categories: new SqliteCategoryRepository(db, deps),
     collections,
     entries,
+    search: new SqliteSearchRepository(db),
     photos: new PhotoService({
       ...media,
       attachments: new SqliteAttachmentRepository(db, deps.now),

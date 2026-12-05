@@ -160,7 +160,8 @@ export interface EntryRepository {
   delete(id: string): Promise<void>;
 }
 
-type EntryRow = {
+/** An `entries` row as selected with `ENTRY_COLUMNS`; shared with the search repository. */
+export type EntryRow = {
   id: string;
   collection_id: string | null;
   category_id: string | null;
@@ -183,7 +184,7 @@ type EntryRow = {
   completed_at: string | null;
 };
 
-const COLUMNS = `id, collection_id, category_id, title, description, status, priority,
+export const ENTRY_COLUMNS = `id,collection_id, category_id, title, description, status, priority,
   date_start, date_end, starts_at_utc, ends_at_utc, date_recurrence, price_minor, currency_code,
   location_text, is_pinned, created_at, updated_at, archived_at, completed_at`;
 
@@ -193,7 +194,7 @@ const isRecurrence = (value: string): value is Recurrence =>
   (RECURRENCES as readonly string[]).includes(value);
 
 /** Unknown codes (for example from a newer app version) read as empty rather than failing. */
-const toEntry = (row: EntryRow): Entry => ({
+export const toEntry = (row: EntryRow): Entry => ({
   id: row.id,
   placement: placementFromColumns({
     collectionId: row.collection_id,
@@ -226,7 +227,7 @@ export class SqliteEntryRepository implements EntryRepository {
 
   async listInCollection(collectionId: string, { archived }: { archived: boolean }) {
     const rows = await this.db.all<EntryRow>(
-      `SELECT ${COLUMNS} FROM entries
+      `SELECT ${ENTRY_COLUMNS} FROM entries
        WHERE collection_id = ? AND (archived_at IS NOT NULL) = ? ${ORDER}`,
       [collectionId, archived ? 1 : 0],
     );
@@ -235,7 +236,7 @@ export class SqliteEntryRepository implements EntryRepository {
 
   async listInbox({ archived }: { archived: boolean }) {
     const rows = await this.db.all<EntryRow>(
-      `SELECT ${COLUMNS} FROM entries
+      `SELECT ${ENTRY_COLUMNS} FROM entries
        WHERE collection_id IS NULL AND (archived_at IS NOT NULL) = ? ${ORDER}`,
       [archived ? 1 : 0],
     );
@@ -243,7 +244,9 @@ export class SqliteEntryRepository implements EntryRepository {
   }
 
   async get(id: string): Promise<Entry | undefined> {
-    const row = await this.db.get<EntryRow>(`SELECT ${COLUMNS} FROM entries WHERE id = ?`, [id]);
+    const row = await this.db.get<EntryRow>(`SELECT ${ENTRY_COLUMNS} FROM entries WHERE id = ?`, [
+      id,
+    ]);
     return row && toEntry(row);
   }
 

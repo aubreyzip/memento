@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { OptionGroup } from '../option-group';
+import { MultiOptionGroup, OptionGroup } from '../option-group';
 
 const options = [
   { value: 'a', label: 'Alpha' },
@@ -30,5 +30,39 @@ describe('OptionGroup', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Beta' }));
 
     expect(onChange).toHaveBeenCalledWith('b');
+  });
+});
+
+describe('MultiOptionGroup', () => {
+  it('exposes checkboxes, checked for each chosen value', async () => {
+    await render(
+      <MultiOptionGroup
+        accessibilityLabel="Choices"
+        options={options}
+        values={['b']}
+        onChange={jest.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getByRole('checkbox', { name: 'Beta' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Alpha' })).not.toBeChecked();
+  });
+
+  it('adds an unchosen value and removes a chosen one', async () => {
+    const onChange = jest.fn();
+    await render(
+      <MultiOptionGroup
+        accessibilityLabel="Choices"
+        options={options}
+        values={['b']}
+        onChange={onChange}
+      />,
+    );
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Alpha' }));
+    expect(onChange).toHaveBeenLastCalledWith(['b', 'a']);
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Beta' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
   });
 });

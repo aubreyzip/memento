@@ -12,15 +12,18 @@ export const FLOATING_BUTTON_CLEARANCE = 96;
  * A scrolling screen on the cream background. `tab` screens draw their own title (no native
  * header), so they start below the status bar and leave room for the Quick Add button. A
  * `footer` stays visible under the content (a form's Save), above the keyboard and system bar.
+ * `dismissKeyboardOnDrag` closes the keyboard when the content is scrolled (a search screen).
  */
 export function Screen({
   children,
   tab = false,
   footer,
+  dismissKeyboardOnDrag = false,
 }: {
   children: ReactNode;
   tab?: boolean;
   footer?: ReactNode;
+  dismissKeyboardOnDrag?: boolean;
 }) {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -30,6 +33,7 @@ export function Screen({
       <ScrollView
         style={styles.fill}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={dismissKeyboardOnDrag ? 'on-drag' : 'none'}
         contentContainerStyle={[
           styles.content,
           tab && { paddingTop: insets.top + spacing.lg, paddingBottom: FLOATING_BUTTON_CLEARANCE },

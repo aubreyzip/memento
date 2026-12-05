@@ -133,7 +133,7 @@ describe('redesigned Home, Inbox, collection, and Search screens', () => {
   it('Search explains itself and links to what exists today', async () => {
     await renderApp('/search');
 
-    expect(screen.getByText('Search is on its way')).toBeOnTheScreen();
+    expect(screen.getByText('Find something you kept')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Browse collections' }));
     expect(screen).toHavePathname('/collections');
   });
