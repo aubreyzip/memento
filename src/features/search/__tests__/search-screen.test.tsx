@@ -32,21 +32,29 @@ async function capture(title: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
 }
 
-/** Creates a collection with one General Notes entry; leaves the collection screen open. */
-async function collectionWithEntry(name: string, title: string) {
+/** Creates a collection from the Collections tab; leaves its screen open. */
+async function createCollection(name: string) {
   await fireEvent.press(screen.getByLabelText('Collections'));
   await fireEvent.press(await screen.findByRole('button', { name: 'New collection' }));
   await fireEvent.changeText(await screen.findByLabelText('Name'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   await screen.findByRole('header', { name });
+}
 
+/** Adds an entry from the open collection screen and comes back to it. */
+async function addEntry(title: string, category = 'General Notes') {
   await fireEvent.press(screen.getByRole('button', { name: 'New entry' }));
   await fireEvent.changeText(await screen.findByLabelText('Title'), title);
-  await fireEvent.press(screen.getByRole('radio', { name: 'General Notes' }));
+  await fireEvent.press(screen.getByRole('radio', { name: category }));
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   await screen.findByRole('header', { name: title });
   await act(() => router.back());
-  await screen.findByRole('header', { name });
+  await screen.findByRole('button', { name: 'New entry' });
+}
+
+async function collectionWithEntry(name: string, title: string) {
+  await createCollection(name);
+  await addEntry(title);
 }
 
 async function openSearch() {
@@ -119,5 +127,49 @@ describe('Search screen', () => {
     // Including archived entries is a filter, so the search still runs without words.
     expect(await screen.findByText('Matches: 1')).toBeOnTheScreen();
     expect(screen.getByLabelText('Search entries').props.value).toBe('');
+  });
+
+  it('narrows results with filters and offers only the filters that can apply', async () => {
+    await renderApp();
+    await capture('Synthetic inbox note');
+    await createCollection('Synthetic House');
+    await addEntry('Synthetic fix tap', 'Tasks & Repairs');
+    await addEntry('Synthetic paint colours');
+    await openSearch();
+    await type('synthetic');
+    expect(await screen.findByText('Matches: 3')).toBeOnTheScreen();
+
+    // Inbox entries have no category or status, so those filters leave the bar.
+    await fireEvent.press(screen.getByRole('button', { name: 'Where' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Inbox' }));
+    expect(await screen.findByText('Matches: 1')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Where: Inbox' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Category' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Status' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Where: Inbox' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Everywhere' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Status' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'To do' }));
+    expect(await screen.findByRole('button', { name: 'Status: To do' })).toBeOnTheScreen();
+    expect(await screen.findByText('Matches: 1')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Synthetic fix tap,/ })).toBeOnTheScreen();
+
+    // A notes category has no statuses, so the status filter is dropped, not left hidden.
+    await fireEvent.press(screen.getByRole('button', { name: 'Category' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'General Notes' }));
+    expect(
+      await screen.findByRole('button', { name: 'Category: General Notes' }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Status/ })).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: /^Synthetic paint colours,/ }),
+    ).toBeOnTheScreen();
+
+    // Clear all keeps the words.
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear all' }));
+    expect(await screen.findByText('Matches: 3')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+    expect(screen.getByLabelText('Search entries').props.value).toBe('synthetic');
   });
 });

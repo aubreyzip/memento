@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/design-system/icons';
@@ -27,56 +28,129 @@ export function OptionGroup<T extends string>({
   onChange: (next: T) => void;
   layout?: 'wrap' | 'scroll';
 }) {
-  const c = useThemeColors();
+  return (
+    <ChipRow role="radiogroup" accessibilityLabel={accessibilityLabel} layout={layout}>
+      {options.map((option) => (
+        <OptionChip
+          key={option.value}
+          role="radio"
+          label={option.label}
+          selected={option.value === value}
+          onPress={() => onChange(option.value)}
+        />
+      ))}
+    </ChipRow>
+  );
+}
 
-  const chips = options.map((option) => {
-    const selected = option.value === value;
-    return (
-      <Pressable
-        key={option.value}
-        accessibilityRole="radio"
-        // Explicit, so the check-mark glyph never becomes part of the spoken name.
-        accessibilityLabel={option.label}
-        accessibilityState={{ selected }}
-        hitSlop={4}
-        onPress={() => onChange(option.value)}
-        style={({ pressed }) => [
-          styles.option,
-          selected
-            ? { backgroundColor: c.primary, borderColor: c.primary }
-            : { backgroundColor: c.background, borderColor: c.primary },
-          pressed && styles.pressed,
-        ]}>
-        {selected ? <Icon name="checkmark" size={16} color={c.onPrimary} /> : null}
-        <Text
-          style={[
-            styles.label,
-            { color: selected ? c.onPrimary : c.primary },
-            selected && styles.labelSelected,
-          ]}>
-          {option.label}
-        </Text>
-      </Pressable>
-    );
-  });
+/**
+ * Multiple-choice option group (checkbox semantics), drawn like `OptionGroup`: each chosen chip
+ * is filled, shows a check mark, and is announced as checked. Pressing a chip toggles it.
+ */
+export function MultiOptionGroup<T extends string>({
+  accessibilityLabel,
+  options,
+  values,
+  onChange,
+  layout = 'wrap',
+}: {
+  accessibilityLabel: string;
+  options: readonly Option<T>[];
+  values: readonly T[];
+  onChange: (next: T[]) => void;
+  layout?: 'wrap' | 'scroll';
+}) {
+  return (
+    <ChipRow accessibilityLabel={accessibilityLabel} layout={layout}>
+      {options.map((option) => {
+        const selected = values.includes(option.value);
+        return (
+          <OptionChip
+            key={option.value}
+            role="checkbox"
+            label={option.label}
+            selected={selected}
+            onPress={() =>
+              onChange(
+                selected
+                  ? values.filter((value) => value !== option.value)
+                  : [...values, option.value],
+              )
+            }
+          />
+        );
+      })}
+    </ChipRow>
+  );
+}
 
+function ChipRow({
+  role,
+  accessibilityLabel,
+  layout,
+  children,
+}: {
+  role?: 'radiogroup';
+  accessibilityLabel: string;
+  layout: 'wrap' | 'scroll';
+  children: ReactNode;
+}) {
   if (layout === 'scroll') {
     return (
-      <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+      <View accessibilityRole={role} accessibilityLabel={accessibilityLabel}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollRow}>
-          {chips}
+          {children}
         </ScrollView>
       </View>
     );
   }
-
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={styles.row}>
-      {chips}
+    <View accessibilityRole={role} accessibilityLabel={accessibilityLabel} style={styles.row}>
+      {children}
     </View>
+  );
+}
+
+function OptionChip({
+  role,
+  label,
+  selected,
+  onPress,
+}: {
+  role: 'radio' | 'checkbox';
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const c = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole={role}
+      // Explicit, so the check-mark glyph never becomes part of the spoken name.
+      accessibilityLabel={label}
+      accessibilityState={role === 'radio' ? { selected } : { checked: selected }}
+      hitSlop={4}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.option,
+        selected
+          ? { backgroundColor: c.primary, borderColor: c.primary }
+          : { backgroundColor: c.background, borderColor: c.primary },
+        pressed && styles.pressed,
+      ]}>
+      {selected ? <Icon name="checkmark" size={16} color={c.onPrimary} /> : null}
+      <Text
+        style={[
+          styles.label,
+          { color: selected ? c.onPrimary : c.primary },
+          selected && styles.labelSelected,
+        ]}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 

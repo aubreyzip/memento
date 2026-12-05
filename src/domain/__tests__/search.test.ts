@@ -1,11 +1,14 @@
 import {
   EMPTY_SEARCH,
+  fitSearchFilters,
+  hasSearchFilters,
   isSearchActive,
   normalizeSearchQuery,
   PRIORITY_FILTER_OPTIONS,
   rankSearchHits,
   SEARCH,
   SEARCH_FILTERS,
+  searchFilterChoices,
   searchTerms,
   statusFilterOptions,
   titleMatchTier,
@@ -224,5 +227,70 @@ describe('rankSearchHits', () => {
     ];
     rankSearchHits(hits, []);
     expect(hits.map((h) => h.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('filter choices', () => {
+  const ALL_TEMPLATES = ['NOTE', 'TASK', 'WISHLIST', 'EVENT', 'PREFERENCE'] as const;
+  const catalog = { categoryTemplate: null, templates: ALL_TEMPLATES, hasTags: true };
+
+  it('offers every filter, every status, and every priority before anything is chosen', () => {
+    const choices = searchFilterChoices(EMPTY_SEARCH, catalog);
+    expect(choices.filters).toEqual(SEARCH_FILTERS);
+    expect(choices.statuses).toEqual(statusFilterOptions(ALL_TEMPLATES));
+    expect(choices.priorities).toEqual(PRIORITY_FILTER_OPTIONS);
+  });
+
+  it('offers only Where, Tags, and archived for the Inbox (B-007)', () => {
+    const choices = searchFilterChoices({ ...EMPTY_SEARCH, scope: { kind: 'inbox' } }, catalog);
+    expect(choices).toEqual({
+      filters: ['collection', 'tag', 'archived'],
+      statuses: [],
+      priorities: [],
+    });
+  });
+
+  it("follows the chosen category's template", () => {
+    const task = searchFilterChoices(
+      { ...EMPTY_SEARCH, categoryId: 'c' },
+      { ...catalog, categoryTemplate: 'TASK' },
+    );
+    expect(task.statuses).toEqual(['TODO', 'IN_PROGRESS', 'COMPLETED']);
+    expect(task.priorities).toEqual(PRIORITY_FILTER_OPTIONS);
+
+    const note = searchFilterChoices(
+      { ...EMPTY_SEARCH, categoryId: 'c' },
+      { ...catalog, categoryTemplate: 'NOTE' },
+    );
+    expect(note.filters).toEqual(['collection', 'category', 'tag', 'archived']);
+  });
+
+  it('offers Tags once an entry has one, or while tags are still chosen', () => {
+    const noTags = { ...catalog, hasTags: false };
+    expect(searchFilterChoices(EMPTY_SEARCH, noTags).filters).not.toContain('tag');
+    expect(searchFilterChoices({ ...EMPTY_SEARCH, tagIds: ['t'] }, noTags).filters).toContain(
+      'tag',
+    );
+  });
+
+  it('drops chosen statuses and priorities the new choices no longer offer', () => {
+    const query = {
+      ...EMPTY_SEARCH,
+      categoryId: 'c',
+      statuses: ['TODO', 'SAVED'] as const,
+      priorities: ['HIGH'] as const,
+    };
+    const wishlist = searchFilterChoices(query, { ...catalog, categoryTemplate: 'WISHLIST' });
+    expect(fitSearchFilters(query, wishlist)).toMatchObject({
+      statuses: ['SAVED'],
+      priorities: ['HIGH'],
+    });
+    const note = searchFilterChoices(query, { ...catalog, categoryTemplate: 'NOTE' });
+    expect(fitSearchFilters(query, note)).toMatchObject({ statuses: [], priorities: [] });
+  });
+
+  it('hasSearchFilters ignores the words', () => {
+    expect(hasSearchFilters({ ...EMPTY_SEARCH, text: 'tea' })).toBe(false);
+    expect(hasSearchFilters({ ...EMPTY_SEARCH, includeArchived: true })).toBe(true);
   });
 });

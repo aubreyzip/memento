@@ -13,6 +13,7 @@ import { useTranslation } from '@/localization/localization-provider';
 
 import { searchResultRow, type SearchLookup } from './search-display';
 import { SearchField } from './search-field';
+import { SearchFilters } from './search-filters';
 import { useSearch, type UseSearch } from './use-search';
 
 /**
@@ -24,18 +25,29 @@ export function SearchScreen() {
   const { t } = useTranslation();
   const search = useSearch();
   const { phase, query } = search;
+  const { data: lookup } = useCatalogData(loadLookup);
 
   return (
     <Screen tab dismissKeyboardOnDrag>
       <ScreenHeader title={t('nav.search')} />
-      <SearchField value={query.text} onChangeText={search.setText} />
+      <View style={styles.controls}>
+        <SearchField value={query.text} onChangeText={search.setText} />
+        {lookup ? (
+          <SearchFilters
+            query={query}
+            lookup={lookup}
+            onChange={search.setFilters}
+            onClearAll={search.clearFilters}
+          />
+        ) : null}
+      </View>
       {phase === 'failed' ? (
         <View style={styles.failed}>
           <InlineMessage message={t('search.failed')} />
           <Button icon="refresh" label={t('search.retry')} onPress={search.refresh} />
         </View>
       ) : null}
-      {phase === 'idle' ? <IdleState /> : <SearchResults search={search} />}
+      {phase === 'idle' ? <IdleState /> : <SearchResults search={search} lookup={lookup} />}
     </Screen>
   );
 }
@@ -62,11 +74,16 @@ function IdleState() {
   );
 }
 
-function SearchResults({ search }: { search: UseSearch }) {
+function SearchResults({
+  search,
+  lookup,
+}: {
+  search: UseSearch;
+  lookup: SearchLookup | undefined;
+}) {
   const c = useThemeColors();
   const { t, language } = useTranslation();
   const { phase, query, result } = search;
-  const { data: lookup } = useCatalogData(loadLookup);
 
   // The first search, or one replacing "nothing matches": the spinner waits 300 ms.
   const waiting = !result || (result.entries.length === 0 && phase === 'searching');
@@ -136,26 +153,32 @@ function SearchResults({ search }: { search: UseSearch }) {
   );
 }
 
-/** Every collection (archived ones too, when archived results are included), type, and category. */
+/** Every collection (archived ones last), type, and category, and the tags in use. */
 async function loadLookup({
   collections,
   collectionTypes,
   categories,
+  search,
 }: CatalogServices): Promise<SearchLookup> {
-  const [active, archived, types, allCategories] = await Promise.all([
+  const [active, archived, types, allCategories, tags] = await Promise.all([
     collections.list({ archived: false }),
     collections.list({ archived: true }),
     collectionTypes.listAll(),
     categories.listAll(),
+    search.tagsInUse(),
   ]);
   return {
     collections: new Map([...active, ...archived].map((item) => [item.id, item])),
     types: new Map(types.map((type) => [type.id, type])),
     categories: new Map(allCategories.map((category) => [category.id, category])),
+    tags,
   };
 }
 
 const styles = StyleSheet.create({
+  controls: {
+    gap: spacing.sm,
+  },
   failed: {
     gap: spacing.sm,
     alignItems: 'flex-start',

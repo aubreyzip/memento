@@ -2,7 +2,9 @@ import type { Category, Collection, CollectionType } from '@/domain/catalog';
 import type { Entry } from '@/domain/entries';
 import { createI18n, translatorFor } from '@/localization/i18n';
 
-import { searchResultRow, type SearchLookup } from '../search-display';
+import { EMPTY_SEARCH } from '@/domain/search';
+
+import { filterChipLabel, searchResultRow, type SearchLookup } from '../search-display';
 
 const t = translatorFor(createI18n(), 'en');
 
@@ -40,6 +42,7 @@ const lookup: SearchLookup = {
   categories: new Map([
     ['cat1', { id: 'cat1', isSystem: true, key: 'GENERAL_NOTES', name: null } as Category],
   ]),
+  tags: [],
 };
 
 const assigned = { kind: 'assigned', collectionId: 'c1', categoryId: 'cat1' } as const;
@@ -85,5 +88,52 @@ describe('searchResultRow', () => {
       'en',
     );
     expect(row).toMatchObject({ icon: 'folder-outline', accent: null, subtitle: 'General Notes' });
+  });
+});
+
+describe('filterChipLabel', () => {
+  const withTags = {
+    ...lookup,
+    tags: [
+      { id: 't1', name: 'garden', normalizedName: 'garden' },
+      { id: 't2', name: 'gifts', normalizedName: 'gifts' },
+    ],
+  };
+
+  it('shows only the filter name until a value is chosen', () => {
+    expect(filterChipLabel('status', EMPTY_SEARCH, lookup, t)).toEqual({
+      label: 'Status',
+      active: false,
+    });
+    expect(filterChipLabel('collection', EMPTY_SEARCH, lookup, t).label).toBe('Where');
+  });
+
+  it('names the chosen value: Inbox, a collection, a translated category', () => {
+    const label = (query: Partial<typeof EMPTY_SEARCH>, filter: 'collection' | 'category') =>
+      filterChipLabel(filter, { ...EMPTY_SEARCH, ...query }, lookup, t);
+    expect(label({ scope: { kind: 'inbox' } }, 'collection')).toEqual({
+      label: 'Where: Inbox',
+      active: true,
+    });
+    expect(label({ scope: { kind: 'collection', collectionId: 'c1' } }, 'collection').label).toBe(
+      'Where: Synthetic Garden',
+    );
+    expect(label({ categoryId: 'cat1' }, 'category').label).toBe('Category: General Notes');
+  });
+
+  it('shows the first of several values and how many more', () => {
+    const query = { ...EMPTY_SEARCH, tagIds: ['t2', 't1'], priorities: ['HIGH'] as const };
+    expect(filterChipLabel('tag', query, withTags, t).label).toBe('Tags: gifts +1');
+    expect(filterChipLabel('priority', query, withTags, t).label).toBe('Priority: High');
+  });
+
+  it('shows "Include archived" as on or off', () => {
+    expect(filterChipLabel('archived', EMPTY_SEARCH, lookup, t)).toEqual({
+      label: 'Include archived',
+      active: false,
+    });
+    expect(
+      filterChipLabel('archived', { ...EMPTY_SEARCH, includeArchived: true }, lookup, t).active,
+    ).toBe(true);
   });
 });

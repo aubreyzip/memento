@@ -134,6 +134,66 @@ export function statusFilterOptions(templates: readonly TemplateKey[]): EntrySta
 /** The priority choices, in display order. */
 export const PRIORITY_FILTER_OPTIONS: readonly Priority[] = PRIORITIES;
 
+/** What the catalog holds that decides which filters make sense. */
+export type SearchFilterCatalog = {
+  /** The chosen category's template; null when no category is chosen. */
+  categoryTemplate: TemplateKey | null;
+  /** The templates of every category, used when no category is chosen. */
+  templates: readonly TemplateKey[];
+  /** Whether any entry has a tag. */
+  hasTags: boolean;
+};
+
+export type SearchFilterChoices = {
+  /** The filters offered for this query, in `SEARCH_FILTERS` order. */
+  filters: SearchFilter[];
+  statuses: EntryStatus[];
+  priorities: Priority[];
+};
+
+/**
+ * The filters that can narrow this query, and their status and priority choices. A filter is
+ * offered only when it could match something: Inbox entries have no category, status, or
+ * priority (B-007); a category's template decides its statuses and whether it has a priority
+ * (O-021, O-022); tags are offered once an entry has one.
+ */
+export function searchFilterChoices(
+  query: SearchQuery,
+  catalog: SearchFilterCatalog,
+): SearchFilterChoices {
+  const inbox = query.scope.kind === 'inbox';
+  const templates =
+    query.categoryId !== null && catalog.categoryTemplate
+      ? [catalog.categoryTemplate]
+      : catalog.templates;
+  const statuses = inbox ? [] : statusFilterOptions(templates);
+  const hasPriority = templates.some((template) =>
+    TEMPLATE_RULES[template].fields.includes('priority'),
+  );
+  const priorities = inbox || !hasPriority ? [] : [...PRIORITY_FILTER_OPTIONS];
+  const offered: Record<SearchFilter, boolean> = {
+    collection: true,
+    category: !inbox,
+    status: statuses.length > 0,
+    priority: priorities.length > 0,
+    tag: catalog.hasTags || query.tagIds.length > 0,
+    archived: true,
+  };
+  return { filters: SEARCH_FILTERS.filter((filter) => offered[filter]), statuses, priorities };
+}
+
+/**
+ * Drops chosen statuses and priorities the query no longer offers, e.g. "To do" after switching
+ * to a wishlist category, so a filter the user cannot see never narrows the results.
+ */
+export function fitSearchFilters(query: SearchQuery, choices: SearchFilterChoices): SearchQuery {
+  return normalizeSearchQuery({
+    ...query,
+    statuses: query.statuses.filter((status) => choices.statuses.includes(status)),
+    priorities: query.priorities.filter((priority) => choices.priorities.includes(priority)),
+  });
+}
+
 /**
  * How well a title matches, best first:
  * 0 the title starts with the query, 1 a word in the title starts with it,
