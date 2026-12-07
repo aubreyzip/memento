@@ -18,9 +18,12 @@ import { priorityLabel, statusLabel } from '@/features/entries/entry-display';
 import { categoryName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
 
-import { filterChipLabel, filterChoicesFor, type SearchLookup } from './search-display';
-
-export type SearchFilterValues = Omit<SearchQuery, 'text'>;
+import {
+  filterChipLabel,
+  filterChoicesFor,
+  type SearchFilterValues,
+  type SearchLookup,
+} from './search-display';
 
 /**
  * The filter bar: one chip per filter that could narrow this search, on a scrolling line. A chip

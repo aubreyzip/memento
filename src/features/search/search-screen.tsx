@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -11,7 +12,7 @@ import { useCatalogData, type CatalogServices } from '@/features/catalog/catalog
 import { ListRow } from '@/features/catalog/list-row';
 import { useTranslation } from '@/localization/localization-provider';
 
-import { searchResultRow, type SearchLookup } from './search-display';
+import { searchResultRow, withoutMissingFilters, type SearchLookup } from './search-display';
 import { SearchField } from './search-field';
 import { SearchFilters } from './search-filters';
 import { useSearch, type UseSearch } from './use-search';
@@ -26,6 +27,14 @@ export function SearchScreen() {
   const search = useSearch();
   const { phase, query } = search;
   const { data: lookup } = useCatalogData(loadLookup);
+  const { setFilters } = search;
+
+  // The lookup reloads on focus; a chosen tag, collection, or category may be gone by then.
+  useEffect(() => {
+    if (!lookup) return;
+    const kept = withoutMissingFilters(query, lookup);
+    if (kept) setFilters(kept);
+  }, [lookup, query, setFilters]);
 
   return (
     <Screen tab dismissKeyboardOnDrag>

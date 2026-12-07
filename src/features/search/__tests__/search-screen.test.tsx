@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
@@ -182,6 +182,39 @@ describe('Search screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Clear all' }));
     expect(await screen.findByText('Matches: 3')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+    expect(screen.getByLabelText('Search entries').props.value).toBe('synthetic');
+  });
+
+  it('drops a tag filter once no entry has the tag, instead of showing "Tags: Tags"', async () => {
+    await renderApp();
+    await createCollection('Synthetic Shelf');
+    await fireEvent.press(screen.getByRole('button', { name: 'New entry' }));
+    await fireEvent.changeText(await screen.findByLabelText('Title'), 'Synthetic gift box');
+    await fireEvent.press(screen.getByRole('radio', { name: 'General Notes' }));
+    await fireEvent.changeText(screen.getByLabelText('New tags (separate with commas)'), 'gift');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add tags' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('header', { name: 'Synthetic gift box' });
+
+    await openSearch();
+    await type('synthetic');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Tags' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'gift' }));
+    expect(await screen.findByRole('button', { name: 'Tags: gift' })).toBeOnTheScreen();
+
+    // Remove the tag from its only entry, then come back to the search.
+    await fireEvent.press(await screen.findByRole('button', { name: /^Synthetic gift box,/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Edit' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove tag gift' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('header', { name: 'Synthetic gift box' });
+    await waitFor(() => expect(screen.queryByText('gift')).toBeNull());
+    await act(() => router.back());
+    await screen.findByRole('header', { name: 'Search' });
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull());
+    expect(await screen.findByRole('button', { name: /^Synthetic gift box,/ })).toBeOnTheScreen();
+    expect(screen.getByText('Matches: 1')).toBeOnTheScreen();
     expect(screen.getByLabelText('Search entries').props.value).toBe('synthetic');
   });
 });
