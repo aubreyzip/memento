@@ -33,17 +33,19 @@ export const en = {
   },
   search: {
     fieldLabel: 'Search entries',
-    fieldPlaceholder: 'Titles, notes, places, tags',
+    fieldPlaceholder: 'Titles, descriptions, locations, tags',
     clear: 'Clear search',
     idleTitle: 'Find something you kept',
     idleBody:
-      'Search looks through titles, notes, places, and tags in every collection and the Inbox. Archived entries are left out unless you include them.',
+      'Search looks through titles, descriptions, locations, and tags in every collection and the Inbox. Archived entries are left out unless you include them.',
     browseCollections: 'Browse collections',
     openInbox: 'Open the Inbox',
     count: 'Matches: {{count}}',
     capped: 'Showing the best {{limit}} matches. Add a word or a filter to narrow the search.',
     noMatches: 'Nothing matches',
-    noMatchesWords: 'Every word has to appear in the title, notes, place, or tags of an entry.',
+    noMatchesWords:
+      'Every word has to appear in the title, description, location, or tags of an entry.',
+    noMatchesWordsAndFilters: 'No entry fits these filters and has every word.',
     noMatchesFilters: 'No entry fits these filters.',
     includeArchived: 'Include archived',
     clearFilters: 'Clear filters',

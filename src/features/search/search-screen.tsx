@@ -97,9 +97,11 @@ function SearchResults({
           icon="search-outline"
           title={t('search.noMatches')}
           body={
-            searchTerms(query.text).length > 0
-              ? t('search.noMatchesWords')
-              : t('search.noMatchesFilters')
+            searchTerms(query.text).length === 0
+              ? t('search.noMatchesFilters')
+              : filtered
+                ? t('search.noMatchesWordsAndFilters')
+                : t('search.noMatchesWords')
           }>
           {query.includeArchived ? null : (
             <Button

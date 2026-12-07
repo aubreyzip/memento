@@ -113,6 +113,11 @@ describe('Search screen', () => {
     await type('chest');
 
     expect(await screen.findByText('Nothing matches')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Every word has to appear in the title, description, location, or tags of an entry.',
+      ),
+    ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Include archived' }));
 
@@ -122,6 +127,13 @@ describe('Search screen', () => {
       }),
     ).toBeOnTheScreen();
     expect(screen.getByText('Matches: 1')).toBeOnTheScreen();
+
+    // With words and a filter, the message names both, and the filters can be cleared.
+    await type('chest lid');
+    expect(
+      await screen.findByText('No entry fits these filters and has every word.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     // Including archived entries is a filter, so the search still runs without words.
