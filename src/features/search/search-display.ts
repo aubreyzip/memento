@@ -142,6 +142,34 @@ function filterValues(
   }
 }
 
+/** Everything in a search query except the words. */
+export type SearchFilterValues = Omit<SearchQuery, 'text'>;
+
+/**
+ * Drops chosen values that no longer exist: a deleted collection or category, or a tag no entry
+ * has any more. Otherwise the chip would show only the filter's name ("Tags: Tags"), the value
+ * could not be unchosen, and nothing would match. Returns null when nothing needs dropping.
+ */
+export function withoutMissingFilters(
+  query: SearchQuery,
+  lookup: SearchLookup,
+): SearchFilterValues | null {
+  const { scope, categoryId, tagIds } = query;
+  const missingScope = scope.kind === 'collection' && !lookup.collections.has(scope.collectionId);
+  const missingCategory = categoryId !== null && !lookup.categories.has(categoryId);
+  const known = new Set(lookup.tags.map((tag) => tag.id));
+  const keptTags = tagIds.filter((id) => known.has(id));
+  if (!missingScope && !missingCategory && keptTags.length === tagIds.length) return null;
+  return {
+    scope: missingScope ? { kind: 'everywhere' } : scope,
+    categoryId: missingCategory ? null : categoryId,
+    statuses: query.statuses,
+    priorities: query.priorities,
+    tagIds: keptTags,
+    includeArchived: query.includeArchived,
+  };
+}
+
 /** The filters and choices the bar offers for `query`, given what the catalog holds. */
 export function filterChoicesFor(query: SearchQuery, lookup: SearchLookup): SearchFilterChoices {
   const category = query.categoryId ? lookup.categories.get(query.categoryId) : undefined;

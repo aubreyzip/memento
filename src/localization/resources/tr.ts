@@ -38,11 +38,11 @@ export const tr: PartialTranslationResource = {
   },
   search: {
     fieldLabel: 'Kayıtlarda ara',
-    fieldPlaceholder: 'Başlık, not, yer, etiket',
+    fieldPlaceholder: 'Başlık, açıklama, konum, etiket',
     clear: 'Aramayı temizle',
     idleTitle: 'Sakladığınız bir şeyi bulun',
     idleBody:
-      'Arama, tüm koleksiyonlarda ve gelen kutusunda başlıklara, notlara, yerlere ve etiketlere bakar. Arşivlenen kayıtlar, siz dahil etmedikçe aranmaz.',
+      'Arama, tüm koleksiyonlarda ve gelen kutusunda başlıklara, açıklamalara, konumlara ve etiketlere bakar. Arşivlenen kayıtlar, siz dahil etmedikçe aranmaz.',
     browseCollections: 'Koleksiyonlara göz at',
     openInbox: 'Gelen kutusunu aç',
     count: 'Eşleşen: {{count}}',
@@ -50,7 +50,8 @@ export const tr: PartialTranslationResource = {
       'En iyi {{limit}} eşleşme gösteriliyor. Aramayı daraltmak için bir sözcük veya filtre ekleyin.',
     noMatches: 'Eşleşen bir şey yok',
     noMatchesWords:
-      'Her sözcük bir kaydın başlığında, notlarında, yerinde veya etiketlerinde geçmeli.',
+      'Her sözcük bir kaydın başlığında, açıklamasında, konumunda veya etiketlerinde geçmeli.',
+    noMatchesWordsAndFilters: 'Bu filtrelere uyan ve her sözcüğü içeren bir kayıt yok.',
     noMatchesFilters: 'Bu filtrelere uyan kayıt yok.',
     includeArchived: 'Arşivlenenleri dahil et',
     clearFilters: 'Filtreleri temizle',
@@ -68,7 +69,7 @@ export const tr: PartialTranslationResource = {
     },
     filterValue: '{{filter}}: {{value}}',
     moreValues: '{{value}} +{{count}}',
-    everywhere: 'Her yer',
+    everywhere: 'Her yerde',
     anyCategory: 'Herhangi bir kategori',
     clearAll: 'Tümünü temizle',
   },

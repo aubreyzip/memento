@@ -4,7 +4,12 @@ import { createI18n, translatorFor } from '@/localization/i18n';
 
 import { EMPTY_SEARCH } from '@/domain/search';
 
-import { filterChipLabel, searchResultRow, type SearchLookup } from '../search-display';
+import {
+  filterChipLabel,
+  searchResultRow,
+  withoutMissingFilters,
+  type SearchLookup,
+} from '../search-display';
 
 const t = translatorFor(createI18n(), 'en');
 
@@ -135,5 +140,61 @@ describe('filterChipLabel', () => {
     expect(
       filterChipLabel('archived', { ...EMPTY_SEARCH, includeArchived: true }, lookup, t).active,
     ).toBe(true);
+  });
+});
+
+describe('withoutMissingFilters', () => {
+  const withTags = {
+    ...lookup,
+    tags: [
+      { id: 't1', name: 'garden', normalizedName: 'garden' },
+      { id: 't2', name: 'gifts', normalizedName: 'gifts' },
+    ],
+  };
+
+  it('changes nothing while every chosen value exists', () => {
+    const query = {
+      ...EMPTY_SEARCH,
+      scope: { kind: 'collection', collectionId: 'c1' } as const,
+      categoryId: 'cat1',
+      tagIds: ['t2', 't1'],
+    };
+    expect(withoutMissingFilters(query, withTags)).toBeNull();
+    expect(withoutMissingFilters({ ...EMPTY_SEARCH, scope: { kind: 'inbox' } }, lookup)).toBeNull();
+  });
+
+  it('drops tags no entry has any more and keeps the rest in order', () => {
+    const query = { ...EMPTY_SEARCH, tagIds: ['t2', 'gone', 't1'] };
+    expect(withoutMissingFilters(query, withTags)?.tagIds).toEqual(['t2', 't1']);
+  });
+
+  it('searches everywhere again when the chosen collection is gone', () => {
+    const query = {
+      ...EMPTY_SEARCH,
+      scope: { kind: 'collection', collectionId: 'gone' } as const,
+      tagIds: ['t1'],
+    };
+    expect(withoutMissingFilters(query, withTags)).toMatchObject({
+      scope: { kind: 'everywhere' },
+      tagIds: ['t1'],
+    });
+  });
+
+  it('drops a deleted category and keeps the other filters', () => {
+    const query = {
+      ...EMPTY_SEARCH,
+      categoryId: 'gone',
+      statuses: ['TODO'] as const,
+      priorities: ['HIGH'] as const,
+      includeArchived: true,
+    };
+    expect(withoutMissingFilters(query, lookup)).toEqual({
+      scope: { kind: 'everywhere' },
+      categoryId: null,
+      statuses: ['TODO'],
+      priorities: ['HIGH'],
+      tagIds: [],
+      includeArchived: true,
+    });
   });
 });
