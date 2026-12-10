@@ -55,11 +55,11 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
 
     await capture('Synthetic thought');
 
-    expect(await screen.findByText('Saved to the Inbox.')).toBeOnTheScreen();
+    expect(await screen.findByText('Saved to Quick notes.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(screen).toHavePathname('/');
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Quick notes (1)' }));
     expect(
       await screen.findByRole('button', { name: /^Synthetic thought, Captured / }),
     ).toBeOnTheScreen();
@@ -73,7 +73,7 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     expect(screen.getByLabelText('Title')).toHaveDisplayValue('');
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Second thought');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved to the Inbox.')).toBeOnTheScreen();
+    expect(await screen.findByText('Saved to Quick notes.')).toBeOnTheScreen();
   });
 
   it('asks for a title', async () => {
@@ -93,7 +93,9 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
 
     expect(await screen.findByText('Saved to Synthetic Home.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(await screen.findByRole('button', { name: 'Inbox, Entries: 0' })).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('button', { name: 'Quick notes, Entries: 0' }),
+    ).toBeOnTheScreen();
   });
 
   it('assigns an Inbox entry, then moves it back (FR-032, FR-033, O-021)', async () => {
@@ -102,11 +104,11 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     await capture('Synthetic lamp');
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox, Entries: 1' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Quick notes, Entries: 1' }));
     await fireEvent.press(
       await screen.findByRole('button', { name: /^Synthetic lamp, Captured / }),
     );
-    expect(await screen.findByText('Inbox')).toBeOnTheScreen();
+    expect(await screen.findByText('Quick notes')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Assign' }));
     await fireEvent.press(await screen.findByRole('radio', { name: 'Wishlist' }));
@@ -115,10 +117,10 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     expect(await screen.findByText('Synthetic Home · Wishlist')).toBeOnTheScreen();
     expect(radio('Saved')).toBeSelected();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Move to Inbox' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Move to Quick notes' }));
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
-    buttons.find((button) => button.text === 'Move to Inbox')?.onPress?.();
+    buttons.find((button) => button.text === 'Move to Quick notes')?.onPress?.();
 
     expect(await screen.findByRole('button', { name: 'Assign' })).toBeOnTheScreen();
     expect(screen.queryByRole('radiogroup', { name: 'Status' })).toBeNull();
@@ -128,7 +130,7 @@ describe('Quick Capture and the Inbox (UC-05, FR-030 to FR-035)', () => {
     await renderApp();
     await capture('Synthetic idea');
     await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Quick notes (1)' }));
     await fireEvent.press(
       await screen.findByRole('button', { name: /^Synthetic idea, Captured / }),
     );

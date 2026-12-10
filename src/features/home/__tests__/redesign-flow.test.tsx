@@ -62,7 +62,7 @@ describe('redesigned Home, Inbox, collection, and Search screens', () => {
 
     expect(screen.getByRole('header', { name: 'Memento' })).toBeOnTheScreen();
     expect(screen.getByText('Nothing is waiting to be sorted.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Inbox (0)' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Quick notes (0)' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Create a collection' }));
     expect(screen).toHavePathname('/collection/new');
@@ -73,7 +73,7 @@ describe('redesigned Home, Inbox, collection, and Search screens', () => {
     await capture('Synthetic first');
     await capture('Synthetic second');
 
-    expect(await screen.findByRole('button', { name: 'Inbox (2)' })).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Quick notes (2)' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /^Synthetic second, Captured / }));
     expect(await screen.findByRole('header', { name: 'Synthetic second' })).toBeOnTheScreen();
   });
@@ -98,13 +98,13 @@ describe('redesigned Home, Inbox, collection, and Search screens', () => {
     await capture('Synthetic bulb');
 
     await fireEvent.press(screen.getByLabelText('Home'));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Inbox (1)' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Quick notes (1)' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Assign Synthetic bulb' }));
     expect(screen).toHavePathname(expect.stringMatching(/^\/entry\/[0-9a-f-]{36}\/assign$/));
 
     await fireEvent.press(await screen.findByRole('radio', { name: 'Tasks & Repairs' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/The Inbox is empty/)).toBeOnTheScreen();
+    expect(await screen.findByText(/No quick notes yet/)).toBeOnTheScreen();
   });
 
   it('a collection groups its entries: pinned first, then by category', async () => {

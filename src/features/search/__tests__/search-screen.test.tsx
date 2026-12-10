@@ -78,7 +78,7 @@ describe('Search screen', () => {
 
     expect(screen.getByText('Find something you kept')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Open the Inbox' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Quick notes' }));
     expect(screen).toHavePathname('/inbox');
   });
 
@@ -93,9 +93,9 @@ describe('Search screen', () => {
     expect(await screen.findByText('Matches: 2')).toBeOnTheScreen();
     // A title that starts with the word ranks above one where a later word does; each row says
     // where the entry lives.
-    const rows = screen.getAllByRole('button', { name: /, (Inbox|Synthetic Garden)/ });
+    const rows = screen.getAllByRole('button', { name: /, (Quick notes|Synthetic Garden)/ });
     expect(rows.map((row) => row.props.accessibilityLabel)).toEqual([
-      'Teahouse, synthetic, Inbox',
+      'Teahouse, synthetic, Quick notes',
       'Synthetic Teapot, Synthetic Garden · General Notes',
     ]);
 
@@ -153,13 +153,13 @@ describe('Search screen', () => {
 
     // Inbox entries have no category or status, so those filters leave the bar.
     await fireEvent.press(screen.getByRole('button', { name: 'Where' }));
-    await fireEvent.press(screen.getByRole('radio', { name: 'Inbox' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Quick notes' }));
     expect(await screen.findByText('Matches: 1')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Where: Inbox' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Where: Quick notes' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Category' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Status' })).toBeNull();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Where: Inbox' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Where: Quick notes' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Everywhere' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Status' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: 'To do' }));

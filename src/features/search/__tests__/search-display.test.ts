@@ -53,13 +53,13 @@ const lookup: SearchLookup = {
 const assigned = { kind: 'assigned', collectionId: 'c1', categoryId: 'cat1' } as const;
 
 describe('searchResultRow', () => {
-  it('shows an Inbox entry with the tray icon and "Inbox"', () => {
+  it('shows an Inbox entry with the tray icon and "Quick notes"', () => {
     expect(searchResultRow(entry({}), lookup, t, 'en')).toEqual({
       id: 'e1',
       title: 'Synthetic title',
       icon: 'file-tray-outline',
       accent: null,
-      subtitle: 'Inbox',
+      subtitle: 'Quick notes',
       meta: undefined,
       badges: [],
     });
@@ -117,7 +117,7 @@ describe('filterChipLabel', () => {
     const label = (query: Partial<typeof EMPTY_SEARCH>, filter: 'collection' | 'category') =>
       filterChipLabel(filter, { ...EMPTY_SEARCH, ...query }, lookup, t);
     expect(label({ scope: { kind: 'inbox' } }, 'collection')).toEqual({
-      label: 'Where: Inbox',
+      label: 'Where: Quick notes',
       active: true,
     });
     expect(label({ scope: { kind: 'collection', collectionId: 'c1' } }, 'collection').label).toBe(

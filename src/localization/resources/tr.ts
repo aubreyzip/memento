@@ -42,9 +42,9 @@ export const tr: PartialTranslationResource = {
     clear: 'Aramayı temizle',
     idleTitle: 'Sakladığınız bir şeyi bulun',
     idleBody:
-      'Arama, tüm koleksiyonlarda ve gelen kutusunda başlıklara, açıklamalara, konumlara ve etiketlere bakar. Arşivlenen kayıtlar, siz dahil etmedikçe aranmaz.',
+      'Arama, tüm koleksiyonlarda ve hızlı notlarda başlıklara, açıklamalara, konumlara ve etiketlere bakar. Arşivlenen kayıtlar, siz dahil etmedikçe aranmaz.',
     browseCollections: 'Koleksiyonlara göz at',
-    openInbox: 'Gelen kutusunu aç',
+    openInbox: 'Hızlı notları aç',
     count: 'Eşleşen: {{count}}',
     capped:
       'En iyi {{limit}} eşleşme gösteriliyor. Aramayı daraltmak için bir sözcük veya filtre ekleyin.',
@@ -127,7 +127,7 @@ export const tr: PartialTranslationResource = {
     },
     delete: {
       title: 'Bu koleksiyon silinsin mi?',
-      body: '"{{name}}" tüm kayıtlarıyla birlikte kalıcı olarak silinecek (kayıt sayısı: {{count}}). Gelen kutusundaki kayıtlar etkilenmez. Bu işlem geri alınamaz.',
+      body: '"{{name}}" tüm kayıtlarıyla birlikte kalıcı olarak silinecek (kayıt sayısı: {{count}}). Hızlı notlardaki kayıtlar etkilenmez. Bu işlem geri alınamaz.',
     },
   },
   entries: {
@@ -141,16 +141,16 @@ export const tr: PartialTranslationResource = {
     pinned: 'Sabitlendi',
     pin: 'Sabitle',
     unpin: 'Sabitlemeyi kaldır',
-    inbox: 'Gelen kutusu',
+    inbox: 'Hızlı notlar',
     assign: 'Yerleştir',
     move: 'Taşı',
-    moveToInbox: 'Gelen kutusuna taşı',
+    moveToInbox: 'Hızlı notlara taşı',
     assignTitle: 'Kaydı yerleştir',
     moveTitle: 'Kaydı taşı',
     collection: 'Koleksiyon',
     noCollections: 'Önce bir koleksiyon oluşturun.',
     statusResetHint: 'Başka şablonlu bir kategori durumu sıfırlar.',
-    moveToInboxTitle: 'Gelen kutusuna taşınsın mı?',
+    moveToInboxTitle: 'Hızlı notlara taşınsın mı?',
     moveToInboxBody:
       '"{{title}}" koleksiyonundan ve kategorisinden çıkar. Durumu temizlenir; diğer her şey korunur.',
     form: {
@@ -277,7 +277,7 @@ export const tr: PartialTranslationResource = {
     title: 'Hızlı Kayıt',
     destination: 'Kaydedilecek yer',
     category: 'Kategori',
-    savedInbox: 'Gelen kutusuna kaydedildi.',
+    savedInbox: 'Hızlı notlara kaydedildi.',
     savedCollection: '{{name}} koleksiyonuna kaydedildi.',
     another: 'Bir tane daha',
     done: 'Bitti',
@@ -298,10 +298,10 @@ export const tr: PartialTranslationResource = {
     deleteBody: 'Fotoğraf kalıcı olarak silinecek. Bu işlem geri alınamaz.',
   },
   inbox: {
-    title: 'Gelen kutusu',
-    empty: 'Gelen kutusu boş. Bir şeyi kaydedip sonra düzenlemek için Hızlı Ekle (+) kullanın.',
+    title: 'Hızlı notlar',
+    empty: 'Henüz hızlı not yok. Bir şeyi kaydedip sonra düzenlemek için Hızlı Ekle (+) kullanın.',
     count: 'Kayıt sayısı: {{count}}',
-    open: 'Gelen kutusu ({{count}})',
+    open: 'Hızlı notlar ({{count}})',
     intro: 'Hızlıca kaydettiğiniz şeyler. Hazır olduğunuzda her birini yerine yerleştirin.',
     capturedOn: '{{date}} tarihinde kaydedildi',
     assignEntry: '{{title}} kaydını yerleştir',
