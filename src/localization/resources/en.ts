@@ -30,6 +30,20 @@ export const en = {
     noCollections:
       'Make a collection for a person, a place, or a project to keep its details together.',
     inboxClear: 'Nothing is waiting to be sorted.',
+    section: {
+      upcoming: 'Coming up',
+      pending: 'Needs attention',
+      pinned: 'Pinned',
+      recent: 'Recently added',
+    },
+    seeAll: 'See all',
+    seeAllLabel: 'See all: {{section}}',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    emptyTitle: 'Home fills in as you add things',
+    emptyBody:
+      'Dated entries appear under Coming up, open tasks and wishes under Needs attention, and anything you pin stays here. Start with Quick Add.',
+    sectionEmpty: 'Nothing here right now.',
   },
   search: {
     fieldLabel: 'Search entries',

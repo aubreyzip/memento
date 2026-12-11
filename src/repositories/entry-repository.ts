@@ -188,6 +188,13 @@ export const ENTRY_COLUMNS = `id,collection_id, category_id, title, description,
   date_start, date_end, starts_at_utc, ends_at_utc, date_recurrence, price_minor, currency_code,
   location_text, is_pinned, created_at, updated_at, archived_at, completed_at`;
 
+/**
+ * O-025: true when an entry aliased `e` is shown by default, i.e. neither it nor its collection
+ * is archived. Fixed SQL, shared by search and the Home dashboard.
+ */
+export const ACTIVE_ENTRY_SQL = `e.archived_at IS NULL AND (e.collection_id IS NULL OR EXISTS (
+  SELECT 1 FROM collections c WHERE c.id = e.collection_id AND c.archived_at IS NULL))`;
+
 const ORDER = 'ORDER BY is_pinned DESC, updated_at DESC, id';
 
 const isRecurrence = (value: string): value is Recurrence =>

@@ -35,6 +35,20 @@ export const tr: PartialTranslationResource = {
     noCollections:
       'Bir kişi, bir yer veya bir proje için koleksiyon oluşturun; ayrıntıları bir arada dursun.',
     inboxClear: 'Düzenlenmeyi bekleyen bir şey yok.',
+    section: {
+      upcoming: 'Yaklaşanlar',
+      pending: 'İlgi bekleyenler',
+      pinned: 'Sabitlenenler',
+      recent: 'Son eklenenler',
+    },
+    seeAll: 'Tümünü gör',
+    seeAllLabel: 'Tümünü gör: {{section}}',
+    today: 'Bugün',
+    tomorrow: 'Yarın',
+    emptyTitle: 'Ekledikçe Ana Sayfa dolacak',
+    emptyBody:
+      'Tarihli kayıtlar Yaklaşanlar’da, açık görevler ve dilekler İlgi bekleyenler’de görünür; sabitlediğiniz her şey burada kalır. Hızlı Ekle ile başlayın.',
+    sectionEmpty: 'Şu anda burada bir şey yok.',
   },
   search: {
     fieldLabel: 'Kayıtlarda ara',

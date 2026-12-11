@@ -10,7 +10,7 @@ import {
   type SearchQuery,
 } from '@/domain/search';
 
-import { ENTRY_COLUMNS, toEntry, type EntryRow } from './entry-repository';
+import { ACTIVE_ENTRY_SQL, ENTRY_COLUMNS, toEntry, type EntryRow } from './entry-repository';
 
 export type SearchResult = {
   /** Matching entries, best first (`rankSearchHits`), at most `SEARCH.resultLimit`. */
@@ -73,8 +73,7 @@ function whereClause(query: SearchQuery): { sql: string; params: SqlValue[] } {
   }
   // O-025: by default, archived entries and the entries of archived collections stay hidden.
   if (!query.includeArchived) {
-    conditions.push(`e.archived_at IS NULL AND (e.collection_id IS NULL OR EXISTS (
-      SELECT 1 FROM collections c WHERE c.id = e.collection_id AND c.archived_at IS NULL))`);
+    conditions.push(ACTIVE_ENTRY_SQL);
   }
 
   return { sql: conditions.length > 0 ? conditions.join(' AND ') : '1', params };
