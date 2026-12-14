@@ -58,6 +58,14 @@ export function utcToLocal(instant: string): { date: string; time: string } {
 /** The local `HH:MM` time of a `Date`. */
 export const toLocalTime = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
+/** A `YYYY-MM-DD` date moved by whole days (negative moves back). Invalid input throws. */
+export function addDays(date: string, days: number): string {
+  const p = parts(date);
+  if (!p) throw new RangeError('not a calendar date');
+  const d = new Date(Date.UTC(p.year, p.month - 1, p.day + days));
+  return format({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
+}
+
 function addMonths(anchor: DateParts, months: number): DateParts {
   const index = anchor.year * 12 + (anchor.month - 1) + months;
   const year = Math.floor(index / 12);

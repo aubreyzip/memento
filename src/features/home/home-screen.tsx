@@ -5,6 +5,8 @@ import { Button } from '@/components/button';
 import { EmptyState, FadeIn, LoadingView } from '@/components/feedback';
 import { Group, Screen, Section } from '@/components/layout';
 import type { Collection, CollectionType } from '@/domain/catalog';
+import { DASHBOARD } from '@/domain/dashboard';
+import { toIsoDate } from '@/domain/dates';
 import type { Entry } from '@/domain/entries';
 import { IconTile } from '@/design-system/icon-tile';
 import { Icon } from '@/design-system/icons';
@@ -13,8 +15,12 @@ import { useThemeColors } from '@/design-system/use-theme-colors';
 import { collectionAccent, collectionIcon } from '@/features/catalog/catalog-display';
 import { useCatalogData } from '@/features/catalog/catalog-services';
 import { formatDay } from '@/features/entries/entry-format';
+import { loadLookup } from '@/features/search/search-lookup';
 import { collectionTypeName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
+
+import { loadDashboardSection } from './dashboard-data';
+import { DashboardSectionView } from './dashboard-section';
 
 /** How many of the newest Inbox entries Home shows before "open the Inbox". */
 const INBOX_PREVIEW = 3;
@@ -22,27 +28,39 @@ const INBOX_PREVIEW = 3;
 type ShelfItem = { collection: Collection; type: CollectionType | undefined; count: number };
 
 /**
- * Home: the wordmark, what is waiting in the Inbox, and a shelf of collections to jump into.
- * Only data that exists is shown. The dashboard sections (pinned, upcoming, pending) are Phase 4
- * and are not faked here.
+ * Home (FR-070, O-067): the wordmark, what is waiting in Quick notes, the dashboard sections
+ * (Coming up, Needs attention, Pinned, Recently added), and a shelf of collections. A section
+ * with nothing in it is hidden; when all are empty, one note says what fills them and points to Quick Add (FR-071, FR-076).
  */
 export function HomeScreen() {
   const { t } = useTranslation();
   const c = useThemeColors();
-  const { data } = useCatalogData(async ({ entries, collections, collectionTypes }) => {
-    const types = new Map((await collectionTypes.listAll()).map((type) => [type.id, type]));
-    const active = await collections.list({ archived: false });
-    const shelf: ShelfItem[] = await Promise.all(
-      active.map(async (collection) => ({
-        collection,
-        type: types.get(collection.typeId),
-        count: (await entries.listInCollection(collection.id, { archived: false })).length,
-      })),
-    );
-    return { inbox: await entries.listInbox({ archived: false }), shelf };
+  const { data } = useCatalogData(async (services) => {
+    const { entries, collections, collectionTypes, dashboard } = services;
+    const today = toIsoDate(new Date());
+    const [types, active, counts, inbox, lookup, sections] = await Promise.all([
+      collectionTypes.listAll(),
+      collections.list({ archived: false }),
+      dashboard.activeCountsByCollection(),
+      entries.listInbox({ archived: false }),
+      loadLookup(services),
+      Promise.all(
+        DASHBOARD.sections.map((section) =>
+          loadDashboardSection(services, section, DASHBOARD.previewLimit, today),
+        ),
+      ),
+    ]);
+    const typeById = new Map(types.map((type) => [type.id, type]));
+    const shelf: ShelfItem[] = active.map((collection) => ({
+      collection,
+      type: typeById.get(collection.typeId),
+      count: counts.get(collection.id) ?? 0,
+    }));
+    return { inbox, shelf, lookup, sections, today };
   });
 
   if (!data) return <LoadingView />;
+  const filled = data.sections.filter((section) => section.items.length > 0);
 
   return (
     <Screen tab>
@@ -57,6 +75,30 @@ export function HomeScreen() {
 
       <FadeIn delay={60}>
         <InboxSection entries={data.inbox} />
+      </FadeIn>
+
+      <FadeIn delay={90}>
+        {filled.length === 0 ? (
+          <Group>
+            <EmptyState
+              compact
+              icon="sparkles-outline"
+              title={t('home.emptyTitle')}
+              body={t('home.emptyBody')}
+            />
+          </Group>
+        ) : (
+          <View style={styles.sections}>
+            {filled.map((section) => (
+              <DashboardSectionView
+                key={section.section}
+                data={section}
+                lookup={data.lookup}
+                today={data.today}
+              />
+            ))}
+          </View>
+        )}
       </FadeIn>
 
       <FadeIn delay={120}>
@@ -236,6 +278,9 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     marginHorizontal: 17,
+  },
+  sections: {
+    gap: spacing.lg,
   },
   shelfScroll: {
     marginHorizontal: -spacing.md,

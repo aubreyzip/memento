@@ -8,13 +8,14 @@ import { Group, Screen, ScreenHeader } from '@/components/layout';
 import { hasSearchFilters, SEARCH, searchTerms } from '@/domain/search';
 import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
-import { useCatalogData, type CatalogServices } from '@/features/catalog/catalog-services';
+import { useCatalogData } from '@/features/catalog/catalog-services';
 import { ListRow } from '@/features/catalog/list-row';
 import { useTranslation } from '@/localization/localization-provider';
 
 import { searchResultRow, withoutMissingFilters, type SearchLookup } from './search-display';
 import { SearchField } from './search-field';
 import { SearchFilters } from './search-filters';
+import { loadLookup } from './search-lookup';
 import { useSearch, type UseSearch } from './use-search';
 
 /**
@@ -162,28 +163,6 @@ function SearchResults({
       </View>
     </FadeIn>
   );
-}
-
-/** Every collection (archived ones last), type, and category, and the tags in use. */
-async function loadLookup({
-  collections,
-  collectionTypes,
-  categories,
-  search,
-}: CatalogServices): Promise<SearchLookup> {
-  const [active, archived, types, allCategories, tags] = await Promise.all([
-    collections.list({ archived: false }),
-    collections.list({ archived: true }),
-    collectionTypes.listAll(),
-    categories.listAll(),
-    search.tagsInUse(),
-  ]);
-  return {
-    collections: new Map([...active, ...archived].map((item) => [item.id, item])),
-    types: new Map(types.map((type) => [type.id, type])),
-    categories: new Map(allCategories.map((category) => [category.id, category])),
-    tags,
-  };
 }
 
 const styles = StyleSheet.create({

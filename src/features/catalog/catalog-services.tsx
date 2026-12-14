@@ -15,6 +15,10 @@ import {
   SqliteCollectionRepository,
   type CollectionRepository,
 } from '@/repositories/collection-repository';
+import {
+  SqliteDashboardRepository,
+  type DashboardRepository,
+} from '@/repositories/dashboard-repository';
 import { SqliteEntryRepository, type EntryRepository } from '@/repositories/entry-repository';
 import type { RepositoryDeps } from '@/repositories/repository-deps';
 import { SqliteSearchRepository, type SearchRepository } from '@/repositories/search-repository';
@@ -27,6 +31,8 @@ export type CatalogServices = {
   entries: EntryRepository;
   /** Search across assigned and Inbox entries (FR-072 to FR-074). */
   search: SearchRepository;
+  /** The Home dashboard's sections (FR-070, O-067). */
+  dashboard: DashboardRepository;
   /** Photos, and deletions that must also remove photo files (entries, collections). */
   photos: PhotoService;
 };
@@ -44,6 +50,7 @@ export function createCatalogServices(
     collections,
     entries,
     search: new SqliteSearchRepository(db),
+    dashboard: new SqliteDashboardRepository(db),
     photos: new PhotoService({
       ...media,
       attachments: new SqliteAttachmentRepository(db, deps.now),
