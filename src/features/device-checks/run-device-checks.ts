@@ -13,12 +13,14 @@ import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { MIGRATIONS } from '@/database/migrations';
 import { BUILT_IN_CATEGORIES, BUILT_IN_COLLECTION_TYPES } from '@/domain/catalog';
 import type { AesGcm } from '@/features/photos/media-cipher';
+import type { NotificationPort } from '@/features/reminders/ports';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
 
 import { runMediaChecks } from './media-checks';
+import { runNotificationChecks } from './notification-checks';
 
 /**
- * On-device integration checks (O-017 part 3; gates G1–G4 and G8 in PHASE_0_REPORT §7).
+ * On-device integration checks (O-017 part 3; gates G1–G4, G8, and G9 in PHASE_0_REPORT §7).
  *
  * They drive the real startup state machine, SQLCipher, SecureStore, and file system against a
  * check-only database file and key entry, never the app's own `memento.db` or key. All data is
@@ -44,6 +46,10 @@ export type DeviceCheckEnv = {
   now: () => Date;
   /** The AES-GCM implementation photos use (G8). */
   aesGcm: AesGcm;
+  /** The notification port reminders use (G9). */
+  notifications: NotificationPort;
+  /** Waits; the G9 delivery check polls while a notification comes due. */
+  sleep: (ms: number) => Promise<void>;
 };
 
 /** Synthetic text whose absence from the raw file shows the contents are encrypted. */
@@ -436,6 +442,9 @@ export async function runDeviceChecks(env: DeviceCheckEnv): Promise<DeviceCheckR
 
     // --- G8: photo encryption (O-008). ---
     await runMediaChecks(check, env.aesGcm, env.randomBytes);
+
+    // --- G9: local notifications (O-069). Last, since it may open system screens. ---
+    await runNotificationChecks(check, env.notifications, env.now, env.sleep);
 
     return results;
   } catch (error) {

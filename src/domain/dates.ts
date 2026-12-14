@@ -27,6 +27,11 @@ const format = ({ year, month, day }: DateParts) => `${pad(year, 4)}-${pad(month
 /** A real calendar date in `YYYY-MM-DD` form. */
 export const isIsoDate = (value: string) => parts(value) !== null;
 
+/** A UTC ISO-8601 instant such as `2026-12-14T09:00:00.000Z`. */
+export const isInstant = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(value) &&
+  !Number.isNaN(Date.parse(value));
+
 /** A 24-hour local time in `HH:MM` form. */
 export const isLocalTime = (value: string) => TIME.test(value);
 
@@ -102,6 +107,39 @@ export function nextOccurrence(start: string, recurrence: Recurrence, from: stri
       let k = Math.max(0, Math.floor(monthsApart / step));
       let candidate = format(addMonths(anchor, k * step));
       while (candidate < from) candidate = format(addMonths(anchor, ++k * step));
+      return candidate;
+    }
+  }
+}
+
+/**
+ * The last occurrence of a date strictly before `before` (O-024), or null when the date starts
+ * on or after it. A non-repeating date is its own only occurrence. Invalid input gives null.
+ */
+export function previousOccurrence(
+  start: string,
+  recurrence: Recurrence,
+  before: string,
+): string | null {
+  const anchor = parts(start);
+  const until = parts(before);
+  if (!anchor || !until || start >= before) return null;
+
+  switch (recurrence) {
+    case 'NONE':
+      return start;
+    case 'WEEKLY': {
+      const weeks = Math.floor((dayNumber(until) - 1 - dayNumber(anchor)) / 7);
+      const d = new Date(Date.UTC(anchor.year, anchor.month - 1, anchor.day + weeks * 7));
+      return format({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() });
+    }
+    case 'MONTHLY':
+    case 'YEARLY': {
+      const step = recurrence === 'MONTHLY' ? 1 : 12;
+      const monthsApart = (until.year - anchor.year) * 12 + (until.month - anchor.month);
+      let k = Math.floor(monthsApart / step);
+      let candidate = format(addMonths(anchor, k * step));
+      while (candidate >= before) candidate = format(addMonths(anchor, --k * step));
       return candidate;
     }
   }

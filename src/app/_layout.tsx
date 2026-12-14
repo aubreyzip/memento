@@ -12,6 +12,12 @@ import {
 } from '@/features/catalog/catalog-services';
 import { createDeviceCheckEnv } from '@/features/device-checks/device-check-env';
 import { DeviceChecksScreen } from '@/features/device-checks/device-checks-screen';
+import { ReminderScheduler } from '@/features/reminders/reminder-scheduler';
+import {
+  ReminderServicesProvider,
+  useOpenEntryFromNotification,
+} from '@/features/reminders/reminder-services';
+import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { CurrencySettingProvider } from '@/features/settings/currency-setting';
 import { SettingController } from '@/features/settings/setting-controller';
 import { DatabaseGate } from '@/features/startup/database-gate';
@@ -20,7 +26,9 @@ import { createI18n } from '@/localization/i18n';
 import { LocalizationProvider, useTranslation } from '@/localization/localization-provider';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
 import { randomUUID } from '@/services/ids/random-uuid';
+import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
+import { createExpoNotificationPort } from '@/services/notifications/expo-notification-port';
 
 /**
  * Developer-only on-device checks (O-017): a development build started with
@@ -37,16 +45,34 @@ export default function RootLayout() {
 
 function createAppServices(db: ClosableSqlDatabase) {
   const settings = new SqliteSettingsRepository(db);
+  let scheduler: ReminderScheduler | undefined;
+  const catalog = createCatalogServices(
+    db,
+    { now: () => new Date().toISOString(), newId: randomUUID, timeZone: deviceTimeZone },
+    createDeviceMediaPorts(),
+    () => scheduler?.requestSync(),
+  );
+  const notifications = createExpoNotificationPort();
+  const reminderScheduler = new ReminderScheduler({
+    reminders: catalog.reminders,
+    notifications,
+    now: () => new Date(),
+  });
+  scheduler = reminderScheduler;
+  const reminderContent = new SettingController('reminderContent', settings);
   return {
     appearance: new SettingController('appearance', settings),
     language: new SettingController('language', settings),
     currency: new SettingController('defaultCurrency', settings),
+    reminderContent,
     i18n: createI18n(),
-    catalog: createCatalogServices(
-      db,
-      { now: () => new Date().toISOString(), newId: randomUUID },
-      createDeviceMediaPorts(),
-    ),
+    catalog,
+    scheduler: reminderScheduler,
+    reminders: {
+      notifications,
+      content: reminderContent,
+      requestSync: () => reminderScheduler.requestSync(),
+    },
   };
 }
 
@@ -61,6 +87,7 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       services.appearance.load(),
       services.language.load(),
       services.currency.load(),
+      services.reminderContent.load(),
       // Plaintext left by an interrupted photo intake is removed at every start (SDD §9).
       services.catalog.photos.purgeTemporary(),
     ]).finally(() => current && setSettingsLoaded(true));
@@ -76,9 +103,12 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       <AppearanceProvider controller={services.appearance}>
         <CurrencySettingProvider controller={services.currency}>
           <CatalogServicesProvider services={services.catalog}>
-            <NavigationTheme>
-              <RootStack />
-            </NavigationTheme>
+            <ReminderServicesProvider services={services.reminders}>
+              <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
+              <NavigationTheme>
+                <RootStack />
+              </NavigationTheme>
+            </ReminderServicesProvider>
           </CatalogServicesProvider>
         </CurrencySettingProvider>
       </AppearanceProvider>
@@ -94,6 +124,8 @@ function App({ db }: { db: ClosableSqlDatabase }) {
 function RootStack() {
   const { t } = useTranslation();
   const c = useThemeColors();
+  // A tapped reminder opens its entry (SDD §11, T-019).
+  useOpenEntryFromNotification();
   return (
     <Stack
       screenOptions={{

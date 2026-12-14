@@ -20,7 +20,11 @@ import {
   type DashboardRepository,
 } from '@/repositories/dashboard-repository';
 import { SqliteEntryRepository, type EntryRepository } from '@/repositories/entry-repository';
-import type { RepositoryDeps } from '@/repositories/repository-deps';
+import {
+  SqliteReminderRepository,
+  type ReminderRepository,
+  type ReminderRepositoryDeps,
+} from '@/repositories/reminder-repository';
 import { SqliteSearchRepository, type SearchRepository } from '@/repositories/search-repository';
 
 /** The repositories the collection, catalog, and entry screens use. Screens never see SQL. */
@@ -33,17 +37,50 @@ export type CatalogServices = {
   search: SearchRepository;
   /** The Home dashboard's sections (FR-070, O-067). */
   dashboard: DashboardRepository;
+  /** Reminder rows (O-032, O-068); OS notifications are reconciled from them. */
+  reminders: ReminderRepository;
   /** Photos, and deletions that must also remove photo files (entries, collections). */
   photos: PhotoService;
 };
 
+/**
+ * Wraps a repository so that the listed methods call `after` once they succeed. Used to resync
+ * reminder notifications after changes that can affect them (FR-083, FR-084).
+ */
+function callAfter<T extends object>(target: T, methods: readonly (keyof T)[], after: () => void) {
+  const wrapped = Object.create(target) as T;
+  for (const name of methods) {
+    const original = target[name] as (...args: unknown[]) => Promise<unknown>;
+    (wrapped as Record<keyof T, unknown>)[name] = async (...args: unknown[]) => {
+      const result = await original.apply(target, args);
+      after();
+      return result;
+    };
+  }
+  return wrapped;
+}
+
+/**
+ * Builds the catalog repositories. `onScheduleChange` runs after any change that can affect
+ * reminder notifications: an entry's date, title, or placement, archiving, deleting, and every
+ * reminder change.
+ */
 export function createCatalogServices(
   db: SqlDatabase,
-  deps: RepositoryDeps,
+  deps: ReminderRepositoryDeps,
   media: MediaPorts,
+  onScheduleChange: () => void = () => {},
 ): CatalogServices {
-  const collections = new SqliteCollectionRepository(db, deps);
-  const entries = new SqliteEntryRepository(db, deps);
+  const collections = callAfter(
+    new SqliteCollectionRepository(db, deps),
+    ['setArchived', 'delete'],
+    onScheduleChange,
+  );
+  const entries = callAfter(
+    new SqliteEntryRepository(db, deps),
+    ['update', 'setArchived', 'delete'],
+    onScheduleChange,
+  );
   return {
     collectionTypes: new SqliteCollectionTypeRepository(db, deps),
     categories: new SqliteCategoryRepository(db, deps),
@@ -51,6 +88,11 @@ export function createCatalogServices(
     entries,
     search: new SqliteSearchRepository(db),
     dashboard: new SqliteDashboardRepository(db),
+    reminders: callAfter(
+      new SqliteReminderRepository(db, deps),
+      ['create', 'update', 'setEnabled', 'delete'],
+      onScheduleChange,
+    ),
     photos: new PhotoService({
       ...media,
       attachments: new SqliteAttachmentRepository(db, deps.now),

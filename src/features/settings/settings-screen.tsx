@@ -2,10 +2,12 @@ import Constants from 'expo-constants';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { FadeIn } from '@/components/feedback';
-import { Screen, ScreenHeader, Section } from '@/components/layout';
+import { Group, Screen, ScreenHeader, Section } from '@/components/layout';
+import { ToggleRow } from '@/components/toggle';
 import { Icon } from '@/design-system/icons';
 import { fonts, radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
+import { useReminderContent } from '@/features/reminders/reminder-services';
 import { useTranslation } from '@/localization/localization-provider';
 
 import { AppearancePicker } from './appearance-picker';
@@ -13,13 +15,14 @@ import { CurrencyPicker } from './currency-picker';
 import { LanguagePicker } from './language-picker';
 
 /**
- * Settings: appearance, language, default currency, and a plain statement of where the data
- * lives (PRD §11). Later phases add their sections (app lock, backup, delete all data).
+ * Settings: appearance, language, default currency, reminder privacy (O-070), and a plain
+ * statement of where the data lives (PRD §11). Later phases add their sections (app lock, backup, delete all data).
  */
 export function SettingsScreen() {
   const c = useThemeColors();
   const { t } = useTranslation();
   const version = Constants.expoConfig?.version;
+  const reminderContent = useReminderContent();
 
   return (
     <Screen tab>
@@ -37,6 +40,19 @@ export function SettingsScreen() {
               {t('settings.currency.hint')}
             </Text>
             <CurrencyPicker />
+          </Section>
+          <Section label={t('settings.reminders.label')}>
+            <Group>
+              <ToggleRow
+                label={t('settings.reminders.hide')}
+                hint={t('settings.reminders.hideHint')}
+                value={reminderContent.preference === 'hidden'}
+                onChange={(hide) => {
+                  // On a save failure the controller restores the previous value.
+                  reminderContent.setPreference(hide ? 'hidden' : 'shown').catch(() => {});
+                }}
+              />
+            </Group>
           </Section>
           <Section label={t('settings.data.label')}>
             <View style={[styles.data, { backgroundColor: c.surface }]}>

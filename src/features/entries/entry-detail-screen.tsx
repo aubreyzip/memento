@@ -20,6 +20,7 @@ import { categoryIcon } from '@/features/catalog/catalog-display';
 import { useCatalogData, useCatalogServices } from '@/features/catalog/catalog-services';
 import { errorMessage } from '@/features/catalog/error-message';
 import { PhotoSection } from '@/features/photos/photo-section';
+import { ReminderSection } from '@/features/reminders/reminder-section';
 import { categoryName } from '@/localization/catalog-names';
 import { useTranslation } from '@/localization/localization-provider';
 
@@ -54,7 +55,11 @@ export function EntryDetailScreen({ id }: { id: string }) {
     return (
       <Screen>
         <EmptyState icon="help-circle-outline" title={t('errors.not-found')}>
-          <Button label={t('common.goBack')} onPress={() => router.back()} />
+          <Button
+            label={t('common.goBack')}
+            // Opened from a notification, there may be no screen behind this one.
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          />
         </EmptyState>
       </Screen>
     );
@@ -187,6 +192,8 @@ export function EntryDetailScreen({ id }: { id: string }) {
           {entry.description}
         </Text>
       ) : null}
+
+      <ReminderSection entry={entry} paused={Boolean(entry.archivedAt || collection?.archivedAt)} />
 
       <PhotoSection entryId={entry.id} />
 
