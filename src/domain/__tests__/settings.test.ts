@@ -14,6 +14,8 @@ describe('setting defaults', () => {
       appearance: 'system',
       language: 'system',
       defaultCurrency: DEVICE_CURRENCY,
+      // Shown until app lock exists (O-070).
+      reminderContent: 'shown',
     });
   });
 

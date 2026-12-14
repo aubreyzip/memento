@@ -24,11 +24,19 @@ export const DEVICE_CURRENCY = '';
 export const COMMON_CURRENCIES = ['TRY', 'EUR', 'USD', 'GBP'] as const;
 export type CurrencyPreference = string;
 
+/**
+ * What a reminder notification shows (O-030, O-070): the entry's title and when, or only
+ * "Memento reminder". Default `shown` until app lock exists (Phase 5).
+ */
+export const REMINDER_CONTENT_PREFERENCES = ['shown', 'hidden'] as const;
+export type ReminderContentPreference = (typeof REMINDER_CONTENT_PREFERENCES)[number];
+
 /** Typed map of every setting key to its value type. */
 export type SettingValues = {
   appearance: AppearancePreference;
   language: LanguagePreference;
   defaultCurrency: CurrencyPreference;
+  reminderContent: ReminderContentPreference;
 };
 export type SettingKey = keyof SettingValues;
 
@@ -37,6 +45,7 @@ export const SETTING_DEFAULTS: SettingValues = {
   appearance: 'system',
   language: 'system',
   defaultCurrency: DEVICE_CURRENCY,
+  reminderContent: 'shown',
 };
 
 function isOneOf<T extends string>(options: readonly T[]) {
@@ -47,6 +56,7 @@ function isOneOf<T extends string>(options: readonly T[]) {
 export const isAppearancePreference = isOneOf(APPEARANCE_PREFERENCES);
 export const isLanguagePreference = isOneOf(LANGUAGE_PREFERENCES);
 export const isSupportedLanguage = isOneOf(SUPPORTED_LANGUAGES);
+export const isReminderContentPreference = isOneOf(REMINDER_CONTENT_PREFERENCES);
 export const isCurrencyPreference = (value: unknown): value is CurrencyPreference =>
   typeof value === 'string' && (value === DEVICE_CURRENCY || /^[A-Z]{3}$/.test(value));
 
@@ -57,4 +67,5 @@ export const SETTING_VALIDATORS: {
   appearance: isAppearancePreference,
   language: isLanguagePreference,
   defaultCurrency: isCurrencyPreference,
+  reminderContent: isReminderContentPreference,
 };

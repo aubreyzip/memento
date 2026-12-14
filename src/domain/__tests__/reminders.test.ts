@@ -4,6 +4,8 @@ import {
   lastFiredAt,
   nextFireAt,
   REMINDERS,
+  selectDue,
+  type Reminder,
   validateReminder,
   type ReminderSchedule,
   type ReminderTiming,
@@ -145,5 +147,36 @@ describe('validateReminder', () => {
     );
     // A repeating date always has a next time.
     expect(validateReminder(before(7), dated('2025-12-16', 'YEARLY'), NOW)).toEqual(before(7));
+  });
+});
+
+describe('selectDue', () => {
+  const reminder = (id: string, timing: ReminderTiming): Reminder => ({
+    id,
+    entryId: 'e',
+    timing,
+    timeZoneId: 'Europe/Istanbul',
+    notificationId: null,
+    isEnabled: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  it('keeps reminders that fire later, nearest first, up to the cap', () => {
+    const items = [
+      { reminder: reminder('c', atTime(at('2026-12-20', '10:00'))), schedule: undated },
+      { reminder: reminder('past', atTime(at('2026-12-13', '10:00'))), schedule: undated },
+      { reminder: reminder('b', before(1)), schedule: dated('2026-12-16') },
+      { reminder: reminder('a', atTime(at('2026-12-15', '09:00'))), schedule: undated },
+      { reminder: reminder('none', before(1)), schedule: undated },
+    ];
+
+    expect(selectDue(items, NOW).map((d) => [d.reminder.id, d.fireAt])).toEqual([
+      ['a', at('2026-12-15', '09:00')],
+      ['b', at('2026-12-15', '09:00')],
+      ['c', at('2026-12-20', '10:00')],
+    ]);
+    expect(selectDue(items, NOW, 2).map((d) => d.reminder.id)).toEqual(['a', 'b']);
+    expect(REMINDERS.scheduleCap).toBe(50);
   });
 });

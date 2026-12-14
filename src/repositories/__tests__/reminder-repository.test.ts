@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { initializeSchema } from '@/database/initialize-schema';
 import { openNodeSqlDatabase, type NodeSqlDatabase } from '@/database/testing/node-sql-database';
 import { BUILT_IN_CATEGORIES, BUILT_IN_COLLECTION_TYPES } from '@/domain/catalog';
-import { assignedTo, INBOX } from '@/domain/entry-placement';
+import { assignedTo } from '@/domain/entry-placement';
 import type { ReminderTiming } from '@/domain/reminders';
 
 import { SqliteCollectionRepository } from '../collection-repository';
@@ -113,24 +113,6 @@ describe('reminder repository (DATABASE_DESIGN §3.10, O-032, O-068)', () => {
     await expect(reminders.delete(reminder.id)).resolves.toBeNull();
   });
 
-  it('collects notification IDs by entry and by collection before a delete', async () => {
-    const a = await reminders.create(birthday, IN_JANUARY);
-    const b = await reminders.create(note, IN_JANUARY);
-    await reminders.create(note, IN_JANUARY);
-    const inbox = (await entries.create({ placement: INBOX, title: 'Quick note' })).id;
-    const c = await reminders.create(inbox, IN_JANUARY);
-    for (const [r, id] of [
-      [a, 'os-a'],
-      [b, 'os-b'],
-      [c, 'os-c'],
-    ] as const) {
-      await reminders.setNotificationId(r.id, id);
-    }
-
-    expect(await reminders.notificationIdsForEntry(note)).toEqual(['os-b']);
-    expect((await reminders.notificationIdsForCollection(home)).sort()).toEqual(['os-a', 'os-b']);
-  });
-
   it('lists what may be scheduled: enabled, and not archived (O-025)', async () => {
     const kept = await reminders.create(birthday, DAY_BEFORE);
     const off = await reminders.create(birthday, IN_JANUARY);
@@ -148,6 +130,7 @@ describe('reminder repository (DATABASE_DESIGN §3.10, O-032, O-068)', () => {
       {
         reminder: expect.objectContaining({ id: kept.id }),
         schedule: { dateStart: '1990-01-10', recurrence: 'YEARLY' },
+        entryTitle: 'Birthday',
       },
     ]);
   });

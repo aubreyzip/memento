@@ -315,6 +315,16 @@ export const tr: PartialTranslationResource = {
     deleteTitle: 'Bu fotoğraf silinsin mi?',
     deleteBody: 'Fotoğraf kalıcı olarak silinecek. Bu işlem geri alınamaz.',
   },
+  reminders: {
+    channelName: 'Hatırlatıcılar',
+    notification: {
+      hiddenTitle: 'Memento hatırlatıcısı',
+      at: 'Hatırlatıcı',
+      today: 'Bugün',
+      tomorrow: 'Yarın',
+      inDays: '{{count}} gün sonra',
+    },
+  },
   inbox: {
     title: 'Hızlı notlar',
     empty: 'Henüz hızlı not yok. Bir şeyi kaydedip sonra düzenlemek için Hızlı Ekle (+) kullanın.',

@@ -12,6 +12,8 @@ import {
 } from '@/features/catalog/catalog-services';
 import { createDeviceCheckEnv } from '@/features/device-checks/device-check-env';
 import { DeviceChecksScreen } from '@/features/device-checks/device-checks-screen';
+import { ReminderScheduler } from '@/features/reminders/reminder-scheduler';
+import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { CurrencySettingProvider } from '@/features/settings/currency-setting';
 import { SettingController } from '@/features/settings/setting-controller';
 import { DatabaseGate } from '@/features/startup/database-gate';
@@ -22,6 +24,7 @@ import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-reposit
 import { randomUUID } from '@/services/ids/random-uuid';
 import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
+import { createExpoNotificationPort } from '@/services/notifications/expo-notification-port';
 
 /**
  * Developer-only on-device checks (O-017): a development build started with
@@ -38,16 +41,26 @@ export default function RootLayout() {
 
 function createAppServices(db: ClosableSqlDatabase) {
   const settings = new SqliteSettingsRepository(db);
+  let scheduler: ReminderScheduler | undefined;
+  const catalog = createCatalogServices(
+    db,
+    { now: () => new Date().toISOString(), newId: randomUUID, timeZone: deviceTimeZone },
+    createDeviceMediaPorts(),
+    () => scheduler?.requestSync(),
+  );
+  scheduler = new ReminderScheduler({
+    reminders: catalog.reminders,
+    notifications: createExpoNotificationPort(),
+    now: () => new Date(),
+  });
   return {
     appearance: new SettingController('appearance', settings),
     language: new SettingController('language', settings),
     currency: new SettingController('defaultCurrency', settings),
+    reminderContent: new SettingController('reminderContent', settings),
     i18n: createI18n(),
-    catalog: createCatalogServices(
-      db,
-      { now: () => new Date().toISOString(), newId: randomUUID, timeZone: deviceTimeZone },
-      createDeviceMediaPorts(),
-    ),
+    catalog,
+    scheduler,
   };
 }
 
@@ -62,6 +75,7 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       services.appearance.load(),
       services.language.load(),
       services.currency.load(),
+      services.reminderContent.load(),
       // Plaintext left by an interrupted photo intake is removed at every start (SDD §9).
       services.catalog.photos.purgeTemporary(),
     ]).finally(() => current && setSettingsLoaded(true));
@@ -77,6 +91,7 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       <AppearanceProvider controller={services.appearance}>
         <CurrencySettingProvider controller={services.currency}>
           <CatalogServicesProvider services={services.catalog}>
+            <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
             <NavigationTheme>
               <RootStack />
             </NavigationTheme>

@@ -250,6 +250,7 @@ Memento stores personal notes about people and places. The product must:
 - Never transmit user-created entry content to a service.
 - Provide full data export and permanent deletion.
 - Explain the consequences of losing an unbacked-up device.
+- Explain that reminder notifications are shown and held by the operating system outside Memento's encrypted database, and offer "Hide reminder content" so they show no entry details (O-030, O-070). Ask for notification and exact-alarm access only when the user first saves a reminder (O-069).
 - Explain that Memento's data is deliberately excluded from automatic phone backups and phone-to-phone transfers, so moving to a new phone requires a Memento backup (O-018). Users may keep exported backup files wherever they like, including cloud storage.
 - Encourage users not to save passwords, financial credentials, or highly sensitive personal data, and to record information respectfully.
 

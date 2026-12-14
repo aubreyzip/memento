@@ -307,6 +307,16 @@ export const en = {
     deleteTitle: 'Delete this photo?',
     deleteBody: 'The photo will be permanently deleted. This cannot be undone.',
   },
+  reminders: {
+    channelName: 'Reminders',
+    notification: {
+      hiddenTitle: 'Memento reminder',
+      at: 'Reminder',
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      inDays: 'In {{count}} days',
+    },
+  },
   inbox: {
     title: 'Quick notes',
     empty: 'No quick notes yet. Use Quick Add (+) to capture something and sort it later.',

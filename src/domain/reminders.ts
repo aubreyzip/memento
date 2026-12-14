@@ -153,3 +153,30 @@ export function validateReminder(
   if (nextFireAt(checked, schedule, now) === null) throw new DomainError('reminder-in-past');
   return checked;
 }
+
+/** A reminder that should have a notification scheduled, and when it fires. */
+export type DueReminder<T extends { reminder: Reminder; schedule: ReminderSchedule }> = T & {
+  fireAt: string;
+};
+
+/**
+ * The reminders to schedule with the OS: those that fire after `now`, nearest first, at most
+ * `REMINDERS.scheduleCap`. Reconciliation tops up the rest as these fire.
+ */
+export function selectDue<T extends { reminder: Reminder; schedule: ReminderSchedule }>(
+  items: readonly T[],
+  now: Date,
+  cap: number = REMINDERS.scheduleCap,
+): DueReminder<T>[] {
+  return items
+    .flatMap((item) => {
+      const fireAt = nextFireAt(item.reminder.timing, item.schedule, now);
+      return fireAt === null ? [] : [{ ...item, fireAt }];
+    })
+    .sort(
+      (a, b) =>
+        Date.parse(a.fireAt) - Date.parse(b.fireAt) ||
+        (a.reminder.id < b.reminder.id ? -1 : a.reminder.id > b.reminder.id ? 1 : 0),
+    )
+    .slice(0, cap);
+}

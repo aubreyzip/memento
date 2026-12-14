@@ -43,13 +43,44 @@ export type CatalogServices = {
   photos: PhotoService;
 };
 
+/**
+ * Wraps a repository so that the listed methods call `after` once they succeed. Used to resync
+ * reminder notifications after changes that can affect them (FR-083, FR-084).
+ */
+function callAfter<T extends object>(target: T, methods: readonly (keyof T)[], after: () => void) {
+  const wrapped = Object.create(target) as T;
+  for (const name of methods) {
+    const original = target[name] as (...args: unknown[]) => Promise<unknown>;
+    (wrapped as Record<keyof T, unknown>)[name] = async (...args: unknown[]) => {
+      const result = await original.apply(target, args);
+      after();
+      return result;
+    };
+  }
+  return wrapped;
+}
+
+/**
+ * Builds the catalog repositories. `onScheduleChange` runs after any change that can affect
+ * reminder notifications: an entry's date, title, or placement, archiving, deleting, and every
+ * reminder change.
+ */
 export function createCatalogServices(
   db: SqlDatabase,
   deps: ReminderRepositoryDeps,
   media: MediaPorts,
+  onScheduleChange: () => void = () => {},
 ): CatalogServices {
-  const collections = new SqliteCollectionRepository(db, deps);
-  const entries = new SqliteEntryRepository(db, deps);
+  const collections = callAfter(
+    new SqliteCollectionRepository(db, deps),
+    ['setArchived', 'delete'],
+    onScheduleChange,
+  );
+  const entries = callAfter(
+    new SqliteEntryRepository(db, deps),
+    ['update', 'setArchived', 'delete'],
+    onScheduleChange,
+  );
   return {
     collectionTypes: new SqliteCollectionTypeRepository(db, deps),
     categories: new SqliteCategoryRepository(db, deps),
@@ -57,7 +88,11 @@ export function createCatalogServices(
     entries,
     search: new SqliteSearchRepository(db),
     dashboard: new SqliteDashboardRepository(db),
-    reminders: new SqliteReminderRepository(db, deps),
+    reminders: callAfter(
+      new SqliteReminderRepository(db, deps),
+      ['create', 'update', 'setEnabled', 'delete'],
+      onScheduleChange,
+    ),
     photos: new PhotoService({
       ...media,
       attachments: new SqliteAttachmentRepository(db, deps.now),

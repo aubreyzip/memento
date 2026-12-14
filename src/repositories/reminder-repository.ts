@@ -18,8 +18,13 @@ export type ReminderRepositoryDeps = RepositoryDeps & {
   timeZone: () => string;
 };
 
-/** A reminder with the entry fields its timing depends on. */
-export type ReminderWithSchedule = { reminder: Reminder; schedule: ReminderSchedule };
+/** A reminder with its entry's title and the entry fields its timing depends on. */
+export type ReminderWithSchedule = {
+  reminder: Reminder;
+  schedule: ReminderSchedule;
+  /** Shown in the notification unless the user hides reminder content (O-070). */
+  entryTitle: string;
+};
 
 /**
  * Reminder rows (DATABASE_DESIGN §3.10, O-032, O-068). The database is the source of truth;
@@ -45,10 +50,6 @@ export interface ReminderRepository {
   listSchedulable(): Promise<ReminderWithSchedule[]>;
   /** Every reminder that has a notification ID, for reconciliation to compare with the OS. */
   listWithNotification(): Promise<Reminder[]>;
-  /** Notification IDs of an entry's reminders, collected before the entry is deleted. */
-  notificationIdsForEntry(entryId: string): Promise<string[]>;
-  /** Notification IDs of the reminders of a collection's entries. */
-  notificationIdsForCollection(collectionId: string): Promise<string[]>;
 }
 
 type ReminderRow = {
@@ -184,13 +185,17 @@ export class SqliteReminderRepository implements ReminderRepository {
   }
 
   async listSchedulable(): Promise<ReminderWithSchedule[]> {
-    const rows = await this.db.all<ReminderRow & ScheduleRow>(
-      `SELECT ${COLUMNS}, e.date_start, e.date_recurrence
+    const rows = await this.db.all<ReminderRow & ScheduleRow & { title: string }>(
+      `SELECT ${COLUMNS}, e.date_start, e.date_recurrence, e.title
        FROM reminders r JOIN entries e ON e.id = r.entry_id
        WHERE r.is_enabled = 1 AND ${ACTIVE_ENTRY_SQL}
        ORDER BY r.created_at, r.id`,
     );
-    return rows.map((row) => ({ reminder: toReminder(row), schedule: toSchedule(row) }));
+    return rows.map((row) => ({
+      reminder: toReminder(row),
+      schedule: toSchedule(row),
+      entryTitle: row.title,
+    }));
   }
 
   async listWithNotification(): Promise<Reminder[]> {
@@ -199,24 +204,6 @@ export class SqliteReminderRepository implements ReminderRepository {
        ORDER BY r.created_at, r.id`,
     );
     return rows.map(toReminder);
-  }
-
-  async notificationIdsForEntry(entryId: string): Promise<string[]> {
-    const rows = await this.db.all<{ notification_id: string }>(
-      `SELECT notification_id FROM reminders
-       WHERE entry_id = ? AND notification_id IS NOT NULL`,
-      [entryId],
-    );
-    return rows.map((row) => row.notification_id);
-  }
-
-  async notificationIdsForCollection(collectionId: string): Promise<string[]> {
-    const rows = await this.db.all<{ notification_id: string }>(
-      `SELECT r.notification_id FROM reminders r JOIN entries e ON e.id = r.entry_id
-       WHERE e.collection_id = ? AND r.notification_id IS NOT NULL`,
-      [collectionId],
-    );
-    return rows.map((row) => row.notification_id);
   }
 
   private async schedule(entryId: string): Promise<ReminderSchedule> {
