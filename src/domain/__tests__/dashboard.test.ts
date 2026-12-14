@@ -95,6 +95,41 @@ describe('upcomingDay', () => {
     ).toBeNull();
   });
 
+  it('puts a timed range that covers today on today', () => {
+    const conference = entry({
+      dateStart: '2026-12-08',
+      dateEnd: '2026-12-12',
+      startsAtUtc: localDateTimeToUtc('2026-12-08', '10:00'),
+      endsAtUtc: localDateTimeToUtc('2026-12-12', '18:00'),
+    });
+    expect(upcomingDay(conference, TODAY)).toBe(TODAY);
+    const endsTonight = entry({
+      dateStart: '2026-12-09',
+      dateEnd: TODAY,
+      startsAtUtc: localDateTimeToUtc('2026-12-09', '20:00'),
+      endsAtUtc: localDateTimeToUtc(TODAY, '02:00'),
+    });
+    expect(upcomingDay(endsTonight, TODAY)).toBe(TODAY);
+    const endedYesterday = entry({
+      dateStart: '2026-12-07',
+      dateEnd: '2026-12-09',
+      startsAtUtc: localDateTimeToUtc('2026-12-07', '10:00'),
+      endsAtUtc: localDateTimeToUtc('2026-12-09', '23:59'),
+    });
+    expect(upcomingDay(endedYesterday, TODAY)).toBeNull();
+  });
+
+  it('uses the end date of a timed range without an end time', () => {
+    const startsTimed = (dateEnd: string) =>
+      entry({
+        dateStart: '2026-12-08',
+        dateEnd,
+        startsAtUtc: localDateTimeToUtc('2026-12-08', '09:00'),
+      });
+    expect(upcomingDay(startsTimed('2026-12-11'), TODAY)).toBe(TODAY);
+    expect(upcomingDay(startsTimed('2026-12-09'), TODAY)).toBeNull();
+  });
+
   it('leaves out done and cancelled entries', () => {
     expect(upcomingDay(entry({ dateStart: TODAY, status: 'COMPLETED' }), TODAY)).toBeNull();
     expect(upcomingDay(entry({ dateStart: TODAY, status: 'CANCELLED' }), TODAY)).toBeNull();

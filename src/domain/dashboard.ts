@@ -46,19 +46,18 @@ export const upcomingWindowEnd = (today: string) => addDays(today, DASHBOARD.upc
  * The local day an entry falls on for Upcoming, or null when it is not due from today on.
  * - A timed entry falls on the local day of its start instant.
  * - A repeating all-day date falls on its next occurrence (O-024).
- * - A non-repeating range that covers today falls on today.
+ * - A non-repeating range that covers today falls on today, timed or all-day. A timed range
+ *   ends on the local day of its end instant, or on its end date when it has no end time.
  * Entries without a status or with a pending status qualify; done and cancelled ones do not.
  */
 export function upcomingDay(entry: Entry, today: string): string | null {
   if (entry.dateStart === null) return null;
   if (entry.status !== null && !pendingStatuses().includes(entry.status)) return null;
-  if (entry.startsAtUtc !== null) {
-    const day = utcToLocal(entry.startsAtUtc).date;
-    return day >= today ? day : null;
-  }
   if (entry.recurrence !== 'NONE') return nextOccurrence(entry.dateStart, entry.recurrence, today);
-  if (entry.dateStart >= today) return entry.dateStart;
-  return entry.dateEnd !== null && entry.dateEnd >= today ? today : null;
+  const start = entry.startsAtUtc !== null ? utcToLocal(entry.startsAtUtc).date : entry.dateStart;
+  if (start >= today) return start;
+  const end = entry.endsAtUtc !== null ? utcToLocal(entry.endsAtUtc).date : entry.dateEnd;
+  return end !== null && end >= today ? today : null;
 }
 
 export type UpcomingItem = { entry: Entry; day: string };
