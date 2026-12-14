@@ -1,5 +1,5 @@
 import type { TemplateKey } from './catalog';
-import { isIsoDate } from './dates';
+import { isInstant, isIsoDate } from './dates';
 import type { EntryPlacement } from './entry-placement';
 import {
   ENTRY_STATUSES,
@@ -70,10 +70,6 @@ export type Schedule = Pick<
   Entry,
   'dateStart' | 'dateEnd' | 'startsAtUtc' | 'endsAtUtc' | 'recurrence'
 >;
-
-const isInstant = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(value) &&
-  !Number.isNaN(Date.parse(value));
 
 /**
  * Checks an entry's dates (O-024): calendar dates, an end never before its start, times only

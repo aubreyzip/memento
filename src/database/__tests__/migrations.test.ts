@@ -37,6 +37,7 @@ describe('runMigrations (O-016)', () => {
       'entry_attachments',
       'entry_links',
       'entry_tags',
+      'reminders',
       'tags',
     ]);
   });
@@ -187,6 +188,92 @@ describe('migration 0003 entry fields (O-021 to O-026)', () => {
         '2026-11-16',
         '2026-11-17',
       ]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('migration 0006 reminders (O-032, O-068)', () => {
+  const now = '2026-12-14T10:00:00.000Z';
+  const collection = '6f1c1d36-5b0e-4a51-9a4e-0d6c2f6b1a05';
+  const entry = '6f1c1d36-5b0e-4a51-9a4e-0d6c2f6b1a06';
+  const reminder = '6f1c1d36-5b0e-4a51-9a4e-0d6c2f6b1a07';
+  const generalType = BUILT_IN_COLLECTION_TYPES[4].id;
+  const notes = BUILT_IN_CATEGORIES[6].id;
+
+  async function seed(db: NodeSqlDatabase) {
+    await db.run(
+      `INSERT INTO collections (id, collection_type_id, name, created_at, updated_at)
+       VALUES (?, ?, 'Synthetic collection', ?, ?)`,
+      [collection, generalType, now, now],
+    );
+    await db.run(
+      `INSERT INTO entries (id, collection_id, category_id, title, created_at, updated_at)
+       VALUES (?, ?, ?, 'Synthetic entry', ?, ?)`,
+      [entry, collection, notes, now, now],
+    );
+  }
+
+  const insert = (db: NodeSqlDatabase, columns: string, values: (string | number | null)[]) =>
+    db.run(
+      `INSERT INTO reminders (id, entry_id, time_zone_id, created_at, updated_at, ${columns})
+       VALUES (?, ?, 'Europe/Istanbul', ?, ?, ${values.map(() => '?').join(', ')})`,
+      [reminder, entry, now, now, ...values],
+    );
+
+  it('upgrades a version 5 database and keeps its entries', async () => {
+    const db = openNodeSqlDatabase();
+    try {
+      await initializeSchema(db, { migrations: MIGRATIONS.slice(0, 5) });
+      await seed(db);
+
+      await expect(initializeSchema(db)).resolves.toEqual({ from: 5, to: LATEST });
+
+      expect(await db.get('SELECT title FROM entries WHERE id = ?', [entry])).toEqual({
+        title: 'Synthetic entry',
+      });
+      expect(await db.get('SELECT count(*) AS n FROM reminders')).toEqual({ n: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('enforces one timing shape and the formats', async () => {
+    const db = openNodeSqlDatabase();
+    try {
+      await initializeSchema(db);
+      await seed(db);
+      const at = 'kind, scheduled_at_utc';
+      const before = 'kind, days_before, local_time';
+
+      await expect(insert(db, 'kind', ['AT'])).rejects.toThrow(/CHECK/);
+      await expect(insert(db, at, ['AT', '14.12.2026 09:00'])).rejects.toThrow(/CHECK/);
+      await expect(insert(db, before, ['BEFORE_DATE', -1, '09:00'])).rejects.toThrow(/CHECK/);
+      await expect(insert(db, before, ['BEFORE_DATE', 1.5, '09:00'])).rejects.toThrow(/CHECK/);
+      await expect(insert(db, before, ['BEFORE_DATE', 1, '9:00'])).rejects.toThrow(/CHECK/);
+      await expect(
+        insert(db, `${before}, scheduled_at_utc`, ['BEFORE_DATE', 1, '09:00', now]),
+      ).rejects.toThrow(/CHECK/);
+      await expect(insert(db, `${at}, is_enabled`, ['AT', now, 2])).rejects.toThrow(/CHECK/);
+
+      await insert(db, before, ['BEFORE_DATE', 1, '09:00']);
+      expect(await db.get('SELECT is_enabled FROM reminders')).toEqual({ is_enabled: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('removes reminders with their entry and their collection (CASCADE)', async () => {
+    const db = openNodeSqlDatabase();
+    try {
+      await initializeSchema(db);
+      await seed(db);
+      await insert(db, 'kind, scheduled_at_utc', ['AT', now]);
+
+      await db.run('DELETE FROM collections WHERE id = ?', [collection]);
+
+      expect(await db.get('SELECT count(*) AS n FROM reminders')).toEqual({ n: 0 });
     } finally {
       db.close();
     }

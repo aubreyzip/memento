@@ -20,7 +20,11 @@ import {
   type DashboardRepository,
 } from '@/repositories/dashboard-repository';
 import { SqliteEntryRepository, type EntryRepository } from '@/repositories/entry-repository';
-import type { RepositoryDeps } from '@/repositories/repository-deps';
+import {
+  SqliteReminderRepository,
+  type ReminderRepository,
+  type ReminderRepositoryDeps,
+} from '@/repositories/reminder-repository';
 import { SqliteSearchRepository, type SearchRepository } from '@/repositories/search-repository';
 
 /** The repositories the collection, catalog, and entry screens use. Screens never see SQL. */
@@ -33,13 +37,15 @@ export type CatalogServices = {
   search: SearchRepository;
   /** The Home dashboard's sections (FR-070, O-067). */
   dashboard: DashboardRepository;
+  /** Reminder rows (O-032, O-068); OS notifications are reconciled from them. */
+  reminders: ReminderRepository;
   /** Photos, and deletions that must also remove photo files (entries, collections). */
   photos: PhotoService;
 };
 
 export function createCatalogServices(
   db: SqlDatabase,
-  deps: RepositoryDeps,
+  deps: ReminderRepositoryDeps,
   media: MediaPorts,
 ): CatalogServices {
   const collections = new SqliteCollectionRepository(db, deps);
@@ -51,6 +57,7 @@ export function createCatalogServices(
     entries,
     search: new SqliteSearchRepository(db),
     dashboard: new SqliteDashboardRepository(db),
+    reminders: new SqliteReminderRepository(db, deps),
     photos: new PhotoService({
       ...media,
       attachments: new SqliteAttachmentRepository(db, deps.now),

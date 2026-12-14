@@ -111,6 +111,10 @@ export const tr: PartialTranslationResource = {
     'invalid-icon': 'Sunulan simgelerden birini seçin.',
     'invalid-template': 'Bir şablon seçin.',
     'invalid-order': 'Sıralama kaydedilemedi. Tekrar deneyin.',
+    'invalid-reminder': 'Hatırlatıcı için bir gün ve saat seçin.',
+    'reminder-needs-date':
+      'Önce bu kayda bir tarih ekleyin ya da bunun yerine bir tarih ve saat seçin.',
+    'reminder-in-past': 'Bu zaman geçti. Daha ileri bir zaman seçin.',
     'not-found': 'Bu öğe artık mevcut değil.',
     'built-in': 'Yerleşik öğeler yeniden adlandırılamaz veya silinemez.',
     'in-use': 'Bu öğe hâlâ kullanımda olduğu için silinemez. Bunun yerine arşivleyebilirsiniz.',

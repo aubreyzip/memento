@@ -1,4 +1,11 @@
-import { isIsoDate, localDateTimeToUtc, nextOccurrence, toIsoDate, utcToLocal } from '../dates';
+import {
+  isIsoDate,
+  localDateTimeToUtc,
+  nextOccurrence,
+  previousOccurrence,
+  toIsoDate,
+  utcToLocal,
+} from '../dates';
 import { validateLocation, validatePrice, validateSchedule, type Schedule } from '../entries';
 import { LIMITS } from '../limits';
 import { currencyDigits, formatAmountInput, parseAmount } from '../money';
@@ -53,6 +60,30 @@ describe('nextOccurrence (O-024)', () => {
     expect(nextOccurrence('2028-02-29', 'YEARLY', '2029-01-01')).toBe('2029-02-28');
     expect(nextOccurrence('2028-02-29', 'YEARLY', '2031-03-01')).toBe('2032-02-29');
     expect(nextOccurrence('2020-11-16', 'YEARLY', '2026-11-17')).toBe('2027-11-16');
+  });
+});
+
+describe('previousOccurrence (O-024)', () => {
+  it('finds the last occurrence strictly before a day', () => {
+    expect(previousOccurrence('2026-12-01', 'NONE', '2026-12-02')).toBe('2026-12-01');
+    expect(previousOccurrence('2026-12-01', 'NONE', '2026-12-01')).toBeNull();
+    expect(previousOccurrence('2026-11-02', 'WEEKLY', '2026-11-16')).toBe('2026-11-09');
+    expect(previousOccurrence('2026-11-02', 'WEEKLY', '2026-11-17')).toBe('2026-11-16');
+    expect(previousOccurrence('2026-11-02', 'WEEKLY', '2026-11-03')).toBe('2026-11-02');
+  });
+
+  it('follows the month-end rule backwards', () => {
+    expect(previousOccurrence('2026-01-31', 'MONTHLY', '2026-03-01')).toBe('2026-02-28');
+    expect(previousOccurrence('2026-01-31', 'MONTHLY', '2026-02-28')).toBe('2026-01-31');
+    expect(previousOccurrence('2026-01-31', 'MONTHLY', '2026-05-01')).toBe('2026-04-30');
+    expect(previousOccurrence('2028-02-29', 'YEARLY', '2029-03-01')).toBe('2029-02-28');
+    expect(previousOccurrence('2020-11-16', 'YEARLY', '2026-11-16')).toBe('2025-11-16');
+    expect(previousOccurrence('2020-11-16', 'YEARLY', '2026-11-17')).toBe('2026-11-16');
+  });
+
+  it('gives null for invalid input', () => {
+    expect(previousOccurrence('2026-02-30', 'WEEKLY', '2026-12-01')).toBeNull();
+    expect(previousOccurrence('2026-02-01', 'WEEKLY', 'soon')).toBeNull();
   });
 });
 

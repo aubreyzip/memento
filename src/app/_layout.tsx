@@ -20,6 +20,7 @@ import { createI18n } from '@/localization/i18n';
 import { LocalizationProvider, useTranslation } from '@/localization/localization-provider';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
 import { randomUUID } from '@/services/ids/random-uuid';
+import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
 
 /**
@@ -44,7 +45,7 @@ function createAppServices(db: ClosableSqlDatabase) {
     i18n: createI18n(),
     catalog: createCatalogServices(
       db,
-      { now: () => new Date().toISOString(), newId: randomUUID },
+      { now: () => new Date().toISOString(), newId: randomUUID, timeZone: deviceTimeZone },
       createDeviceMediaPorts(),
     ),
   };

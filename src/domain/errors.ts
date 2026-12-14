@@ -42,7 +42,13 @@ export type DomainErrorCode =
   | 'collection-archived'
   /** An archived category is not offered for new or moved entries (O-025). */
   | 'category-archived'
-  | 'invalid-order';
+  | 'invalid-order'
+  /** An unknown reminder kind, day count, or time (O-068). */
+  | 'invalid-reminder'
+  /** A before-the-date reminder needs an entry with a date (O-068). */
+  | 'reminder-needs-date'
+  /** A reminder that would never fire. */
+  | 'reminder-in-past';
 
 /** Numbers shown in the message, such as a limit (`{{max}}`). Never user content. */
 export type DomainErrorValues = Readonly<Record<string, number>>;
