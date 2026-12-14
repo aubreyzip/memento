@@ -85,5 +85,17 @@ export function createExpoNotificationPort(): NotificationPort {
         body: content.body ?? null,
       }));
     },
+    onOpen(listener) {
+      const handle = (response: Notifications.NotificationResponse | null) => {
+        if (response?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+        const entryId = response.notification.request.content.data?.entryId;
+        if (typeof entryId === 'string') listener(entryId);
+      };
+      // The tap that started the app is kept by the OS module; clear it so it is handled once.
+      handle(Notifications.getLastNotificationResponse());
+      Notifications.clearLastNotificationResponse();
+      const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+      return () => subscription.remove();
+    },
   };
 }

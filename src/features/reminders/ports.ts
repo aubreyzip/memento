@@ -38,4 +38,9 @@ export interface NotificationPort {
   schedule(request: NotificationRequest): Promise<string>;
   cancel(id: string): Promise<void>;
   listScheduled(): Promise<ScheduledNotification[]>;
+  /**
+   * Calls `listener` with the entry ID of each reminder notification the user taps, starting
+   * with the one that opened the app, if any. Returns the unsubscribe function.
+   */
+  onOpen(listener: (entryId: string) => void): () => void;
 }

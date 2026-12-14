@@ -154,6 +154,51 @@ export function validateReminder(
   return checked;
 }
 
+/**
+ * The timing a new reminder form starts with: on the entry's date at the default time when that
+ * is still ahead, otherwise tomorrow at the default time.
+ */
+export function defaultReminderTiming(schedule: ReminderSchedule, now: Date): ReminderTiming {
+  const onTheDay: ReminderTiming = {
+    kind: 'BEFORE_DATE',
+    daysBefore: 0,
+    localTime: REMINDERS.defaultTime,
+  };
+  if (nextFireAt(onTheDay, schedule, now) !== null) return onTheDay;
+  return {
+    kind: 'AT',
+    atUtc: localDateTimeToUtc(addDays(toIsoDate(now), 1), REMINDERS.defaultTime),
+  };
+}
+
+/**
+ * Where a reminder stands (O-071), derived from its timing and the entry's date:
+ * - `upcoming`: it fires again at `nextAt`; a repeating one may also have fired (`lastAt`);
+ * - `sent`: its time has passed and it fired at `lastAt`; shown under "Sent";
+ * - `needs-date`: a before-the-date reminder on an entry without a date; it waits for one;
+ * - `passed`: it will not fire again and did not fire since it was set (the entry's date moved
+ *   into the past).
+ * `isEnabled` and archiving are not considered; screens show those separately.
+ */
+export type ReminderState =
+  | { kind: 'upcoming'; nextAt: string; lastAt: string | null }
+  | { kind: 'sent'; lastAt: string }
+  | { kind: 'needs-date' }
+  | { kind: 'passed' };
+
+export function reminderState(
+  reminder: Pick<Reminder, 'timing' | 'createdAt'>,
+  schedule: ReminderSchedule,
+  now: Date,
+): ReminderState {
+  const { timing } = reminder;
+  if (timing.kind === 'BEFORE_DATE' && schedule.dateStart === null) return { kind: 'needs-date' };
+  const nextAt = nextFireAt(timing, schedule, now);
+  const lastAt = lastFiredAt(timing, schedule, now, reminder.createdAt);
+  if (nextAt !== null) return { kind: 'upcoming', nextAt, lastAt };
+  return lastAt !== null ? { kind: 'sent', lastAt } : { kind: 'passed' };
+}
+
 /** A reminder that should have a notification scheduled, and when it fires. */
 export type DueReminder<T extends { reminder: Reminder; schedule: ReminderSchedule }> = T & {
   fireAt: string;

@@ -13,6 +13,10 @@ import {
 import { createDeviceCheckEnv } from '@/features/device-checks/device-check-env';
 import { DeviceChecksScreen } from '@/features/device-checks/device-checks-screen';
 import { ReminderScheduler } from '@/features/reminders/reminder-scheduler';
+import {
+  ReminderServicesProvider,
+  useOpenEntryFromNotification,
+} from '@/features/reminders/reminder-services';
 import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { CurrencySettingProvider } from '@/features/settings/currency-setting';
 import { SettingController } from '@/features/settings/setting-controller';
@@ -48,19 +52,27 @@ function createAppServices(db: ClosableSqlDatabase) {
     createDeviceMediaPorts(),
     () => scheduler?.requestSync(),
   );
-  scheduler = new ReminderScheduler({
+  const notifications = createExpoNotificationPort();
+  const reminderScheduler = new ReminderScheduler({
     reminders: catalog.reminders,
-    notifications: createExpoNotificationPort(),
+    notifications,
     now: () => new Date(),
   });
+  scheduler = reminderScheduler;
+  const reminderContent = new SettingController('reminderContent', settings);
   return {
     appearance: new SettingController('appearance', settings),
     language: new SettingController('language', settings),
     currency: new SettingController('defaultCurrency', settings),
-    reminderContent: new SettingController('reminderContent', settings),
+    reminderContent,
     i18n: createI18n(),
     catalog,
-    scheduler,
+    scheduler: reminderScheduler,
+    reminders: {
+      notifications,
+      content: reminderContent,
+      requestSync: () => reminderScheduler.requestSync(),
+    },
   };
 }
 
@@ -91,10 +103,12 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       <AppearanceProvider controller={services.appearance}>
         <CurrencySettingProvider controller={services.currency}>
           <CatalogServicesProvider services={services.catalog}>
-            <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
-            <NavigationTheme>
-              <RootStack />
-            </NavigationTheme>
+            <ReminderServicesProvider services={services.reminders}>
+              <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
+              <NavigationTheme>
+                <RootStack />
+              </NavigationTheme>
+            </ReminderServicesProvider>
           </CatalogServicesProvider>
         </CurrencySettingProvider>
       </AppearanceProvider>
@@ -110,6 +124,8 @@ function App({ db }: { db: ClosableSqlDatabase }) {
 function RootStack() {
   const { t } = useTranslation();
   const c = useThemeColors();
+  // A tapped reminder opens its entry (SDD §11, T-019).
+  useOpenEntryFromNotification();
   return (
     <Stack
       screenOptions={{

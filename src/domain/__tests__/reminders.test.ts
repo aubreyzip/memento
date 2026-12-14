@@ -1,9 +1,11 @@
 import { localDateTimeToUtc } from '../dates';
 import { DomainError } from '../errors';
 import {
+  defaultReminderTiming,
   lastFiredAt,
   nextFireAt,
   REMINDERS,
+  reminderState,
   selectDue,
   type Reminder,
   validateReminder,
@@ -178,5 +180,75 @@ describe('selectDue', () => {
     ]);
     expect(selectDue(items, NOW, 2).map((d) => d.reminder.id)).toEqual(['a', 'b']);
     expect(REMINDERS.scheduleCap).toBe(50);
+  });
+});
+
+describe('new reminder defaults', () => {
+  it('starts on the entry date at the default time while that is ahead', () => {
+    expect(defaultReminderTiming(dated('2026-12-20'), NOW)).toEqual(before(0));
+  });
+
+  it('starts tomorrow at the default time when the entry has no date ahead', () => {
+    const tomorrow = atTime(at('2026-12-15', '09:00'));
+    expect(defaultReminderTiming(undated, NOW)).toEqual(tomorrow);
+    expect(defaultReminderTiming(dated('2026-12-01'), NOW)).toEqual(tomorrow);
+    // Today's 09:00 has passed at noon.
+    expect(defaultReminderTiming(dated('2026-12-14'), NOW)).toEqual(tomorrow);
+  });
+
+  it('follows a repeating date to its next occurrence', () => {
+    expect(defaultReminderTiming(dated('2020-12-20', 'YEARLY'), NOW)).toEqual(before(0));
+  });
+});
+
+describe('reminder state (O-071)', () => {
+  const created = (createdAt: string) => ({ createdAt });
+
+  it('is upcoming with its next time, and a repeating one also has its last', () => {
+    expect(
+      reminderState(
+        { timing: before(1), ...created(at('2026-12-01', '00:00')) },
+        dated('2026-12-20'),
+        NOW,
+      ),
+    ).toEqual({ kind: 'upcoming', nextAt: at('2026-12-19', '09:00'), lastAt: null });
+    expect(
+      reminderState(
+        { timing: before(0), ...created(at('2026-01-01', '00:00')) },
+        dated('2026-11-14', 'MONTHLY'),
+        NOW,
+      ),
+    ).toEqual({
+      kind: 'upcoming',
+      nextAt: at('2027-01-14', '09:00'),
+      lastAt: at('2026-12-14', '09:00'),
+    });
+  });
+
+  it('is sent once a one-off time has passed', () => {
+    const sentAt = at('2026-12-10', '08:00');
+    expect(
+      reminderState(
+        { timing: atTime(sentAt), ...created(at('2026-12-01', '00:00')) },
+        undated,
+        NOW,
+      ),
+    ).toEqual({ kind: 'sent', lastAt: sentAt });
+  });
+
+  it('needs a date when a before-the-date reminder has none', () => {
+    expect(
+      reminderState({ timing: before(3), ...created(at('2026-12-01', '00:00')) }, undated, NOW),
+    ).toEqual({ kind: 'needs-date' });
+  });
+
+  it('has passed when the date moved before the reminder was set', () => {
+    expect(
+      reminderState(
+        { timing: before(0), ...created(at('2026-12-12', '00:00')) },
+        dated('2026-12-01'),
+        NOW,
+      ),
+    ).toEqual({ kind: 'passed' });
   });
 });

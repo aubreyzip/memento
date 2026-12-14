@@ -32,7 +32,12 @@ export class FakeNotifications implements NotificationPort {
     return this.exactAllowed;
   }
 
+  /** What the user chooses on the exact-alarm settings screen. */
+  grantExactOnRequest = true;
+
   async requestExactAlarms() {
+    this.exactRequests += 1;
+    if (this.grantExactOnRequest) this.exactAllowed = true;
     return this.exactAllowed;
   }
 
@@ -60,6 +65,29 @@ export class FakeNotifications implements NotificationPort {
 
   async listScheduled(): Promise<ScheduledNotification[]> {
     return [...this.held.values()].map(({ entryId: _entryId, ...notification }) => notification);
+  }
+
+  /** The entry of a notification tapped while the app was closed; reported once, like the OS. */
+  launchedFrom: string | null = null;
+  private readonly openListeners = new Set<(entryId: string) => void>();
+  /** How many times the exact-alarm settings screen was opened. */
+  exactRequests = 0;
+
+  onOpen(listener: (entryId: string) => void) {
+    this.openListeners.add(listener);
+    if (this.launchedFrom !== null) {
+      const entryId = this.launchedFrom;
+      this.launchedFrom = null;
+      listener(entryId);
+    }
+    return () => {
+      this.openListeners.delete(listener);
+    };
+  }
+
+  /** Simulates the user tapping a notification for `entryId`. */
+  tap(entryId: string) {
+    this.openListeners.forEach((listener) => listener(entryId));
   }
 
   /** Held notifications as `[reminderId, fireAt, title, body]`, soonest first. */

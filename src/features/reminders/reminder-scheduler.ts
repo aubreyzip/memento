@@ -51,9 +51,7 @@ export class ReminderScheduler {
       this.again = true;
       return this.running;
     }
-    this.running = this.loop().finally(() => {
-      this.running = null;
-    });
+    this.running = this.loop();
     return this.running;
   }
 
@@ -64,11 +62,19 @@ export class ReminderScheduler {
     });
   }
 
+  /**
+   * Runs syncs until none was requested during the last one. `running` is cleared in the same
+   * step that decides to stop; clearing it later would drop a request made in between.
+   */
   private async loop(): Promise<void> {
-    do {
-      this.again = false;
-      await this.syncOnce();
-    } while (this.again);
+    try {
+      do {
+        this.again = false;
+        await this.syncOnce();
+      } while (this.again);
+    } finally {
+      this.running = null;
+    }
   }
 
   private async syncOnce(): Promise<void> {

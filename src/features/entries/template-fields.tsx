@@ -54,9 +54,9 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * A field that opens a picker: it looks like an input showing the value (or "Not set"), with a
- * Clear control inside it once a value is set.
+ * Clear control inside it once a value is set, unless the value is required (no `onClear`).
  */
-function PickerField({
+export function PickerField({
   label,
   valueText,
   icon,
@@ -67,7 +67,7 @@ function PickerField({
   valueText: string | null;
   icon: 'calendar-outline' | 'time-outline';
   onPick: () => void;
-  onClear: () => void;
+  onClear?: () => void;
 }) {
   const c = useThemeColors();
   const { t } = useTranslation();
@@ -90,7 +90,7 @@ function PickerField({
             {shown}
           </Text>
         </Pressable>
-        {valueText ? (
+        {valueText && onClear ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('entries.form.clear', { field: label })}
