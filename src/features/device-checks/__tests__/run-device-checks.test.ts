@@ -7,6 +7,7 @@ import type { DatabaseFiles } from '@/database/bootstrap/ports';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { openNodeSqlDatabase } from '@/database/testing/node-sql-database';
 import { nodeAesGcm } from '@/features/photos/testing/node-aes-gcm';
+import { FakeNotifications } from '@/features/reminders/testing/fake-notifications';
 
 import {
   PLAINTEXT_MARKER,
@@ -57,6 +58,9 @@ function plainSqliteEnv(dir: string, options: { reportsCipher: boolean }) {
   let storedKey: string | null = null;
   const removals = { files: 0, key: 0 };
   const full = (fileName: string) => path.join(dir, fileName);
+  // G9 runs against an in-memory OS schedule that delivers on time; `sleep` advances the clock.
+  const notifications = new FakeNotifications();
+  let clock = Date.parse('2026-11-09T10:00:00.000Z');
 
   const files: DatabaseFiles = {
     exists: async () => fs.existsSync(full(name)) && fs.statSync(full(name)).size > 0,
@@ -115,8 +119,13 @@ function plainSqliteEnv(dir: string, options: { reportsCipher: boolean }) {
       for (const f of fs.readdirSync(dir)) if (f.startsWith(name)) fs.rmSync(full(f));
     },
     randomBytes: (n) => Uint8Array.from(randomBytes(n)),
-    now: () => new Date('2026-11-09T10:00:00.000Z'),
+    now: () => new Date(clock),
     aesGcm: nodeAesGcm,
+    notifications,
+    sleep: async (ms) => {
+      clock += ms;
+      notifications.deliverDue(new Date(clock));
+    },
   };
   return { env, open, removals, storedKey: () => storedKey };
 }
@@ -171,6 +180,11 @@ describe('runDeviceChecks', () => {
       'media-aes-gcm-vector',
       'media-aes-gcm-round-trip',
       'media-aes-gcm-tamper',
+      // G9 runs on any notification port; here the in-memory one.
+      'notification-permission',
+      'exact-alarm-access',
+      'notification-schedule-count',
+      'notification-delivered',
     ]) {
       expect([id, ok[id]]).toEqual([id, true]);
     }

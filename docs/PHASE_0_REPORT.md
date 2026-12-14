@@ -179,7 +179,7 @@ Each gate must pass before the phase that depends on it is accepted. Evidence is
 | G9 | Notification scheduling counts, exact-alarm permission flow | Android | Phase 4 |
 | G10 | Argon2id RFC 9106 vector, 64 MiB timing on a mid-range device, cross-check with an independent implementation; dependency approval | Android | Phase 5 |
 
-The native probe in `experiments/phase-0/native-probe/` already automates G1–G4, G8, G9, and G10. G5–G7 need manual steps. Since 9 Nov 2026 the app's own on-device suite (`src/features/device-checks/`, TEST_PLAN §7) automates G1–G3 and the G4 key round trip against the production code paths; the product owner chose to skip the probe for the Phase 1 run. The G4 biometric-change step stays manual. Running either needs an Android build, which currently fails at the repository path (D-017 finding, O-050).
+The native probe in `experiments/phase-0/native-probe/` already automates G1–G4, G8, G9, and G10. G5–G7 need manual steps. Since 9 Nov 2026 the app's own on-device suite (`src/features/device-checks/`, TEST_PLAN §7) automates G1–G3 and the G4 key round trip against the production code paths, and since then also G8 and G9 (TEST_PLAN §7); the product owner chose to skip the probe for the Phase 1 run. The G4 biometric-change step stays manual. Running either needs an Android build, which currently fails at the repository path (D-017 finding, O-050).
 
 ### 7.1 Android emulator run (9 November 2026)
 

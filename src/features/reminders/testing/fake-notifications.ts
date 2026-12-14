@@ -90,6 +90,13 @@ export class FakeNotifications implements NotificationPort {
     this.openListeners.forEach((listener) => listener(entryId));
   }
 
+  /** Delivers what is due at `now`: like the OS, delivered notifications are no longer held. */
+  deliverDue(now: Date) {
+    for (const [id, n] of this.held) {
+      if (n.fireAt !== null && Date.parse(n.fireAt) <= now.getTime()) this.held.delete(id);
+    }
+  }
+
   /** Held notifications as `[reminderId, fireAt, title, body]`, soonest first. */
   summary() {
     return [...this.held.values()]
