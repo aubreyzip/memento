@@ -1,3 +1,5 @@
+import { AUTO_LOCK_PREFERENCES, type AutoLockPreference } from './app-lock';
+
 /**
  * User preferences stored in `app_settings` (DATABASE_DESIGN §3.1).
  * Values are machine values; UI labels come from translation resources.
@@ -26,10 +28,14 @@ export type CurrencyPreference = string;
 
 /**
  * What a reminder notification shows (O-030, O-070): the entry's title and when, or only
- * "Memento reminder". Default `shown` until app lock exists (Phase 5).
+ * "Memento reminder". Default `shown`; turning app lock on sets `hidden`.
  */
 export const REMINDER_CONTENT_PREFERENCES = ['shown', 'hidden'] as const;
 export type ReminderContentPreference = (typeof REMINDER_CONTENT_PREFERENCES)[number];
+
+/** App lock (O-013); off until the user turns it on. */
+export const APP_LOCK_PREFERENCES = ['off', 'on'] as const;
+export type AppLockPreference = (typeof APP_LOCK_PREFERENCES)[number];
 
 /** Typed map of every setting key to its value type. */
 export type SettingValues = {
@@ -37,6 +43,8 @@ export type SettingValues = {
   language: LanguagePreference;
   defaultCurrency: CurrencyPreference;
   reminderContent: ReminderContentPreference;
+  appLock: AppLockPreference;
+  autoLock: AutoLockPreference;
 };
 export type SettingKey = keyof SettingValues;
 
@@ -46,6 +54,9 @@ export const SETTING_DEFAULTS: SettingValues = {
   language: 'system',
   defaultCurrency: DEVICE_CURRENCY,
   reminderContent: 'shown',
+  appLock: 'off',
+  // Not `immediately`: Android's own screens, such as a permission prompt, would lock the app.
+  autoLock: 'after1Minute',
 };
 
 function isOneOf<T extends string>(options: readonly T[]) {
@@ -57,6 +68,8 @@ export const isAppearancePreference = isOneOf(APPEARANCE_PREFERENCES);
 export const isLanguagePreference = isOneOf(LANGUAGE_PREFERENCES);
 export const isSupportedLanguage = isOneOf(SUPPORTED_LANGUAGES);
 export const isReminderContentPreference = isOneOf(REMINDER_CONTENT_PREFERENCES);
+export const isAppLockPreference = isOneOf(APP_LOCK_PREFERENCES);
+export const isAutoLockPreference = isOneOf(AUTO_LOCK_PREFERENCES);
 export const isCurrencyPreference = (value: unknown): value is CurrencyPreference =>
   typeof value === 'string' && (value === DEVICE_CURRENCY || /^[A-Z]{3}$/.test(value));
 
@@ -68,4 +81,6 @@ export const SETTING_VALIDATORS: {
   language: isLanguagePreference,
   defaultCurrency: isCurrencyPreference,
   reminderContent: isReminderContentPreference,
+  appLock: isAppLockPreference,
+  autoLock: isAutoLockPreference,
 };

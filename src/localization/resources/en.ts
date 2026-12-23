@@ -415,6 +415,35 @@ export const en = {
       GENERAL_NOTES: 'General Notes',
     },
   },
+  appLock: {
+    label: 'App lock',
+    toggle: 'Lock Memento',
+    toggleHint:
+      "Opens with your fingerprint, face, or the phone's screen lock. Also blocks screenshots and hides reminder content in notifications.",
+    lockNow: 'Lock now',
+    auto: {
+      label: 'Lock automatically',
+      hint: 'Lock automatically after you leave Memento:',
+      immediately: 'Immediately',
+      after1Minute: 'After 1 minute',
+      after5Minutes: 'After 5 minutes',
+    },
+    locked: 'Memento is locked',
+    unlock: 'Unlock',
+    unlockPrompt: 'Unlock Memento',
+    enablePrompt: 'Turn on app lock',
+    disablePrompt: 'Turn off app lock',
+    dialogClosed: 'The open question was closed. You can try again after unlocking.',
+    problem: {
+      'no-screen-lock':
+        'This phone has no screen lock. Set a PIN, pattern, or password in the phone settings first.',
+      'locked-out': 'Too many attempts. Wait a moment, then try again.',
+      failed: 'That did not work. Try again.',
+    },
+    turnedOffTitle: 'App lock is off',
+    turnedOffBody:
+      'This phone no longer has a screen lock, so Memento cannot ask for one. Your data is safe. Set a screen lock, then turn app lock on again in Settings.',
+  },
   settings: {
     appearance: {
       label: 'Appearance',

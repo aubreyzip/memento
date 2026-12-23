@@ -16,6 +16,8 @@ describe('setting defaults', () => {
       defaultCurrency: DEVICE_CURRENCY,
       // Shown until app lock exists (O-070).
       reminderContent: 'shown',
+      appLock: 'off',
+      autoLock: 'after1Minute',
     });
   });
 

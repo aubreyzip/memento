@@ -8,3 +8,15 @@ jest.mock('./src/services/notifications/expo-notification-port', () => {
   );
   return { createExpoNotificationPort: () => new FakeNotifications() };
 });
+
+/** The same for app lock: the system prompt and the secure window need native modules (O-013). */
+jest.mock('./src/services/security/expo-device-auth', () => {
+  const { FakeDeviceAuth } = jest.requireActual('./src/features/app-lock/testing/fake-device-auth');
+  return { createExpoDeviceAuth: () => new FakeDeviceAuth() };
+});
+jest.mock('./src/services/security/expo-screen-protection', () => {
+  const { FakeScreenProtection } = jest.requireActual(
+    './src/features/app-lock/testing/fake-device-auth',
+  );
+  return { createExpoScreenProtection: () => new FakeScreenProtection() };
+});
