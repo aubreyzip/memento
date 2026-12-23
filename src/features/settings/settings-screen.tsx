@@ -10,14 +10,13 @@ import { useThemeColors } from '@/design-system/use-theme-colors';
 import { useReminderContent } from '@/features/reminders/reminder-services';
 import { useTranslation } from '@/localization/localization-provider';
 
-import { AppLockSettings } from './app-lock-settings';
 import { AppearancePicker } from './appearance-picker';
 import { CurrencyPicker } from './currency-picker';
 import { LanguagePicker } from './language-picker';
 
 /**
- * Settings: appearance, language, default currency, app lock (O-013), reminder privacy (O-070),
- * and a plain statement of where the data lives (PRD §11). Phase 5 adds backup and delete all data.
+ * Settings: appearance, language, default currency, reminder privacy (O-070), and a plain
+ * statement of where the data lives (PRD §11). Later phases add their sections (app lock, backup, delete all data).
  */
 export function SettingsScreen() {
   const c = useThemeColors();
@@ -41,9 +40,6 @@ export function SettingsScreen() {
               {t('settings.currency.hint')}
             </Text>
             <CurrencyPicker />
-          </Section>
-          <Section label={t('appLock.label')}>
-            <AppLockSettings />
           </Section>
           <Section label={t('settings.reminders.label')}>
             <Group>

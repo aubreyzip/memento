@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TAB_BAR_HEIGHT } from '@/components/layout';
 import { Icon, type IconName } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
@@ -31,9 +32,6 @@ const TABS: {
     icon: { selected: 'settings', unselected: 'settings-outline' },
   },
 ];
-
-/** Tab bar height above the system navigation inset. */
-const TAB_BAR_HEIGHT = 68;
 
 /**
  * The four primary areas (B-008). Tab screens draw their own large titles, so the native header

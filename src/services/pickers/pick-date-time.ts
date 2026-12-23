@@ -17,10 +17,3 @@ export function pickDateTime(
     },
   });
 }
-
-/** Closes an open date or time dialog; nothing happens when there is none. */
-export function dismissDateTimePickers() {
-  for (const mode of ['date', 'time'] as const) {
-    DateTimePickerAndroid.dismiss(mode).catch(() => {});
-  }
-}

@@ -423,35 +423,6 @@ export const tr: PartialTranslationResource = {
       GENERAL_NOTES: 'Genel Notlar',
     },
   },
-  appLock: {
-    label: 'Uygulama kilidi',
-    toggle: "Memento'yu kilitle",
-    toggleHint:
-      'Parmak iziniz, yüzünüz ya da telefonun ekran kilidiyle açılır. Ekran görüntüsünü de engeller ve bildirimlerde hatırlatıcı içeriğini gizler.',
-    lockNow: 'Şimdi kilitle',
-    auto: {
-      label: 'Otomatik kilitle',
-      hint: "Memento'dan çıktıktan sonra otomatik kilitle:",
-      immediately: 'Hemen',
-      after1Minute: '1 dakika sonra',
-      after5Minutes: '5 dakika sonra',
-    },
-    locked: 'Memento kilitli',
-    unlock: 'Kilidi aç',
-    unlockPrompt: "Memento'nun kilidini aç",
-    enablePrompt: 'Uygulama kilidini etkinleştir',
-    disablePrompt: 'Uygulama kilidini kapat',
-    dialogClosed: 'Açık soru kapatıldı. Kilidi açtıktan sonra yeniden deneyebilirsiniz.',
-    problem: {
-      'no-screen-lock':
-        'Bu telefonda ekran kilidi yok. Önce telefon ayarlarından bir PIN, desen ya da parola belirleyin.',
-      'locked-out': 'Çok fazla deneme yapıldı. Biraz bekleyip yeniden deneyin.',
-      failed: 'Olmadı. Yeniden deneyin.',
-    },
-    turnedOffTitle: 'Uygulama kilidi kapalı',
-    turnedOffBody:
-      "Bu telefonda artık ekran kilidi yok, bu yüzden Memento kilit soramıyor. Verileriniz güvende. Bir ekran kilidi belirleyin, sonra Ayarlar'dan uygulama kilidini yeniden etkinleştirin.",
-  },
   settings: {
     appearance: {
       label: 'Görünüm',

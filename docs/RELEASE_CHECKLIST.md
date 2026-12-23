@@ -37,7 +37,7 @@
 - [ ] Permanent deletion removes local database data and associated files/notifications.
 - [ ] Logs and diagnostics do not contain user content or secrets.
 - [ ] OS backup and device-transfer exclusion is present in the release binaries and verified on both platforms (O-018, SDD §12.4): Android merged manifest (`allowBackup=false`, Memento rules), iOS data directory reports `isExcludedFromBackup`.
-- [ ] Release merged manifest contains only justified permissions (`INTERNET` per O-049; `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and `SCHEDULE_EXACT_ALARM` per O-069; no `USE_EXACT_ALARM` or `VIBRATE`; `USE_BIOMETRIC`, `USE_FINGERPRINT` and `DETECT_SCREEN_CAPTURE` for app lock per O-013 and O-075; none of the 19 in O-072) and the iOS Info.plist has no unused usage descriptions.
+- [ ] Release merged manifest contains only justified permissions (`INTERNET` per O-049; `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and `SCHEDULE_EXACT_ALARM` per O-069; no `USE_EXACT_ALARM` or `VIBRATE`; no `USE_BIOMETRIC`/`USE_FINGERPRINT` per O-052; none of the 19 in O-072) and the iOS Info.plist has no unused usage descriptions.
 - [ ] Expo Notifications bundles Firebase Cloud Messaging and a badge library (O-069, added 14 Dec 2026). Memento uses neither: no Firebase configuration is shipped, and `com.google.android.c2dm.permission.RECEIVE` is blocked. Check the merged release manifest for any other permission, service, or provider they add (for example `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, launcher badge permissions, `FirebaseInitProvider`), and block or justify each one.
 - [ ] Unreadable-database recovery (quarantine and recovery screen) is verified for the missing-key and wrong-key states (O-019).
 
@@ -53,7 +53,7 @@
 - [ ] Photos, links, dates, price, priority, location, and tags tested.
 - [ ] Search and filters tested with representative data.
 - [ ] Local notifications tested with permission granted and denied.
-- [ ] Biometrics/app lock tested on supported physical devices.
+- [ ] Biometrics/app lock tested on supported physical devices. (Not in the first release, O-076.)
 - [ ] Backup/restore tested through real OS file/share interactions.
 - [ ] App lifecycle, low storage, interrupted operation, and app restart tested.
 - [ ] Text scaling, screen readers, and contrast tested.

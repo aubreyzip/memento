@@ -1,10 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
-import { showDialog } from '@/components/dialog';
 import { EmptyState, FadeIn, InlineMessage, LoadingView } from '@/components/feedback';
 import { Group, Screen, ScreenHeader, Section } from '@/components/layout';
 import type { Category } from '@/domain/catalog';
@@ -80,7 +79,7 @@ export function CollectionDetailScreen({ id }: { id: string }) {
   const confirmDelete = () =>
     run(async () => {
       const count = await collections.entryCount(collection.id);
-      showDialog(
+      Alert.alert(
         t('collections.delete.title'),
         t('collections.delete.body', { name: collection.name, count }),
         [

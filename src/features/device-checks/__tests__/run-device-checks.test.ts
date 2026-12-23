@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseFiles } from '@/database/bootstrap/ports';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { openNodeSqlDatabase } from '@/database/testing/node-sql-database';
+import { nodeArgon2id } from '@/features/backup/testing/node-argon2id';
 import { nodeAesGcm } from '@/features/photos/testing/node-aes-gcm';
 import { FakeNotifications } from '@/features/reminders/testing/fake-notifications';
 
@@ -121,6 +122,7 @@ function plainSqliteEnv(dir: string, options: { reportsCipher: boolean }) {
     randomBytes: (n) => Uint8Array.from(randomBytes(n)),
     now: () => new Date(clock),
     aesGcm: nodeAesGcm,
+    argon2id: nodeArgon2id,
     notifications,
     sleep: async (ms) => {
       clock += ms;

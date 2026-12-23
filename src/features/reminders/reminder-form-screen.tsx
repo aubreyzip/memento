@@ -1,10 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
-import { showDialog } from '@/components/dialog';
 import { EmptyState, InlineMessage, LoadingView } from '@/components/feedback';
 import { Group, Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
@@ -121,7 +120,7 @@ function ReminderForm({ entry, reminder }: { entry: Entry; reminder: Reminder | 
 
   const explainExactAlarms = () =>
     new Promise<boolean>((resolve) =>
-      showDialog(
+      Alert.alert(
         t('reminders.exact.title'),
         t('reminders.exact.body'),
         [
@@ -150,7 +149,7 @@ function ReminderForm({ entry, reminder }: { entry: Entry; reminder: Reminder | 
   };
 
   const confirmDelete = () =>
-    showDialog(t('reminders.delete.title'), t('reminders.delete.body'), [
+    Alert.alert(t('reminders.delete.title'), t('reminders.delete.body'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),

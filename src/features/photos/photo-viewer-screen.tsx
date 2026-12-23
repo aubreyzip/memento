@@ -1,9 +1,8 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, StyleSheet, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
-import { showDialog } from '@/components/dialog';
 import { EmptyState, InlineMessage } from '@/components/feedback';
 import { Group, Screen } from '@/components/layout';
 import { radius, spacing } from '@/design-system/tokens';
@@ -25,7 +24,7 @@ export function PhotoViewerScreen({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const confirmDelete = () =>
-    showDialog(t('photos.deleteTitle'), t('photos.deleteBody'), [
+    Alert.alert(t('photos.deleteTitle'), t('photos.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),

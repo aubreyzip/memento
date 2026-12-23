@@ -6,9 +6,6 @@ import { startDatabase } from '@/database/bootstrap/start-database';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { AppearanceProvider, useAppearance } from '@/design-system/appearance-provider';
 import { useThemeColors } from '@/design-system/use-theme-colors';
-import { AppLock } from '@/features/app-lock/app-lock';
-import { AppLockProvider } from '@/features/app-lock/app-lock-context';
-import { LockGate } from '@/features/app-lock/lock-gate';
 import {
   CatalogServicesProvider,
   createCatalogServices,
@@ -32,8 +29,6 @@ import { randomUUID } from '@/services/ids/random-uuid';
 import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
 import { createExpoNotificationPort } from '@/services/notifications/expo-notification-port';
-import { createExpoDeviceAuth } from '@/services/security/expo-device-auth';
-import { createExpoScreenProtection } from '@/services/security/expo-screen-protection';
 
 /**
  * Developer-only on-device checks (O-017): a development build started with
@@ -65,25 +60,11 @@ function createAppServices(db: ClosableSqlDatabase) {
   });
   scheduler = reminderScheduler;
   const reminderContent = new SettingController('reminderContent', settings);
-  const appLock = new SettingController('appLock', settings);
-  const autoLock = new SettingController('autoLock', settings);
   return {
     appearance: new SettingController('appearance', settings),
     language: new SettingController('language', settings),
     currency: new SettingController('defaultCurrency', settings),
     reminderContent,
-    appLock: {
-      setting: appLock,
-      autoLock,
-      lock: new AppLock({
-        setting: appLock,
-        autoLock,
-        reminderContent,
-        auth: createExpoDeviceAuth(),
-        screen: createExpoScreenProtection(),
-        now: Date.now,
-      }),
-    },
     i18n: createI18n(),
     catalog,
     scheduler: reminderScheduler,
@@ -107,16 +88,9 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       services.language.load(),
       services.currency.load(),
       services.reminderContent.load(),
-      services.appLock.setting.load(),
-      services.appLock.autoLock.load(),
       // Plaintext left by an interrupted photo intake is removed at every start (SDD §9).
       services.catalog.photos.purgeTemporary(),
-    ]).finally(() => {
-      if (!current) return;
-      // Locks before the first screen appears, when app lock is on.
-      services.appLock.lock.start();
-      setSettingsLoaded(true);
-    });
+    ]).finally(() => current && setSettingsLoaded(true));
     return () => {
       current = false;
     };
@@ -131,13 +105,9 @@ function App({ db }: { db: ClosableSqlDatabase }) {
           <CatalogServicesProvider services={services.catalog}>
             <ReminderServicesProvider services={services.reminders}>
               <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
-              <AppLockProvider services={services.appLock}>
-                <NavigationTheme>
-                  <LockGate>
-                    <RootStack />
-                  </LockGate>
-                </NavigationTheme>
-              </AppLockProvider>
+              <NavigationTheme>
+                <RootStack />
+              </NavigationTheme>
             </ReminderServicesProvider>
           </CatalogServicesProvider>
         </CurrencySettingProvider>

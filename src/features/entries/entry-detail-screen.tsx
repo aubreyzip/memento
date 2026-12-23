@@ -1,11 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
-import { showDialog } from '@/components/dialog';
 import { EmptyState, FadeIn, InlineMessage, LoadingView } from '@/components/feedback';
 import { Group, Screen, ScreenHeader, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
@@ -84,7 +83,7 @@ export function EntryDetailScreen({ id }: { id: string }) {
 
   // FR-033: back to the Inbox; the status is cleared (O-021), so ask first.
   const confirmMoveToInbox = () =>
-    showDialog(
+    Alert.alert(
       t('entries.moveToInboxTitle'),
       t('entries.moveToInboxBody', { title: entry.title }),
       [
@@ -97,7 +96,7 @@ export function EntryDetailScreen({ id }: { id: string }) {
     );
 
   const confirmDelete = () =>
-    showDialog(t('entries.delete.title'), t('entries.delete.body', { title: entry.title }), [
+    Alert.alert(t('entries.delete.title'), t('entries.delete.body', { title: entry.title }), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),

@@ -350,6 +350,7 @@ Manifest should include format version, app version, export timestamp, export sc
 - Set reasonable passphrase guidance and handle incorrect passwords without exposing whether a file contains user data.
 - Document crypto choices and test vectors before implementation is accepted.
 - The backup is a **logical export** (records and media), not a copy of the SQLCipher database file. The device-specific database and media keys never enter the archive. Export reads data through the keyed connection, decrypts media with the device media key if attachments are app-encrypted, and encrypts the archive with a key derived from the user's passphrase. Restore on another device writes the data into that device's own encrypted database and media store. This keeps cross-device restore independent of device keys.
+- **Key derivation (Phase 5 slice 2):** `deriveBackupKey` (`src/features/backup/backup-key.ts`) turns the passphrase into a 256-bit key with Argon2id v1.3: 64 MiB, 3 passes, 4 lanes (second recommended option of RFC 9106 §4), 16-byte salt. The settings live in `BACKUP_KDF` (`src/domain/backup.ts`) and will be written to each backup header. Settings read from a file are untrusted and refused above `BACKUP_KDF_CEILING`. The passphrase is normalized to Unicode NFC first, so the same text typed on different keyboards gives the same key. Argon2id is a port: `react-native-quick-crypto` on the device, loaded on first use, and Node in tests.
 - Format and KDF selection is decision O-007. Whether encryption is mandatory is decision O-028.
 
 ### 10.4 Import safety
@@ -402,11 +403,7 @@ Platform constraints verified against official documentation on 8 Nov 2026:
 
 - SQLCipher database encryption and runtime cipher verification.
 - SecureStore-backed key storage.
-- Optional biometric/device-credential app lock (O-013), in `src/features/app-lock`:
-  - `AppLock` holds the state (`open`, `covered`, `locked`) and is independent of React Native; the system prompt and the secure window are ports, implemented in `src/services/security`.
-  - It starts locked, before the first screen, when the setting is on. It covers the content when the app goes out of sight and decides on return whether the auto-lock time has passed. Time spent in the system prompt does not count.
-  - `LockGate` covers the mounted navigation, hides it from touch and screen readers, and closes the keyboard, date pickers and open dialogs, which Android draws above the app. Screens therefore open dialogs with `showDialog` (`src/components/dialog.ts`), never `Alert.alert`.
-  - Turning the lock on or off needs the system prompt. If the device has no screen lock any more, the app opens, turns the lock off, and says so.
+- Optional biometric/device-credential app lock (O-013): after the first release (O-076).
 - App-private attachment directory; separately validated file encryption strategy.
 - Password-protected authenticated backup archive.
 - No unnecessary network services, ads, or analytics SDKs.
@@ -436,7 +433,7 @@ Because these rules replace Expo SecureStore's default backup configuration, set
 
 **iOS (implemented, slice 6).** `modules/backup-exclusion` sets the flag on the database directory (`expo-sqlite` `defaultDatabaseDirectory`, which also holds quarantined files) after every startup outcome; failures never block startup. Not compiled or run yet (gate G6). Original design, confirmed as O-039: keep all private data under one app-owned directory and set `isExcludedFromBackup` on it from a small local Expo module, at startup and after creating files. Expo FileSystem (SDK 58) has no API for this. Apple describes the flag as guidance that does not guarantee exclusion, and notes that some file operations reset it. Keys use a `*_THIS_DEVICE_ONLY` Keychain class, so a restored or migrated copy of the database cannot be opened. That situation is handled by §8.1.1.
 
-**Permissions (slice 6, G7).** Android blocks `SYSTEM_ALERT_WINDOW`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `VIBRATE`, and the 19 permissions of O-072 that libraries behind `expo-notifications` add, via `android.blockedPermissions` (rendered as `tools:node="remove"`). `USE_BIOMETRIC` and `USE_FINGERPRINT` were blocked until app lock was built (O-052, O-013) and are now used by it; `DETECT_SCREEN_CAPTURE` comes with `expo-screen-capture` (O-075); `INTERNET` remains pending O-049. iOS: the SecureStore plugin runs with `faceIDPermission: false`, so no `NSFaceIDUsageDescription` is added (keys never use biometrics); app lock (O-013) will add its own Face ID text when built.
+**Permissions (slice 6, G7).** Android blocks `SYSTEM_ALERT_WINDOW`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `VIBRATE`, `USE_BIOMETRIC` and `USE_FINGERPRINT` (O-052; `androidx.biometric` adds them for `expo-secure-store`), and the 19 permissions of O-072 that libraries behind `expo-notifications` add, via `android.blockedPermissions` (rendered as `tools:node="remove"`). `INTERNET` remains pending O-049. iOS: the SecureStore plugin runs with `faceIDPermission: false`, so no `NSFaceIDUsageDescription` is added (keys never use biometrics); app lock (O-013) will add its own Face ID text when built.
 
 **Residual risk.** On both platforms, exclusion is a best-effort OS contract. The O-019 recovery path is what guarantees that a database arriving without its key is preserved, not overwritten.
 

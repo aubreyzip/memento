@@ -5,6 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
 
+import { useKeyboardHeight } from './use-keyboard-height';
+
+/** Tab bar height above the system navigation inset. */
+export const TAB_BAR_HEIGHT = 68;
+
 /** Room kept under tab screen content so the Quick Add button never covers the last row. */
 export const FLOATING_BUTTON_CLEARANCE = 96;
 
@@ -12,6 +17,8 @@ export const FLOATING_BUTTON_CLEARANCE = 96;
  * A scrolling screen on the cream background. `tab` screens draw their own title (no native
  * header), so they start below the status bar and leave room for the Quick Add button. A
  * `footer` stays visible under the content (a form's Save), above the keyboard and system bar.
+ * Android draws the keyboard over the app, so the screen ends where the keyboard begins; the
+ * scroll view then keeps the focused field in sight by itself.
  * `dismissKeyboardOnDrag` closes the keyboard when the content is scrolled (a search screen).
  */
 export function Screen({
@@ -27,9 +34,13 @@ export function Screen({
 }) {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  // The height is measured from the system bar; a tab screen already ends above the tab bar.
+  const covered =
+    keyboard === 0 ? 0 : tab ? Math.max(0, keyboard - TAB_BAR_HEIGHT) : keyboard + insets.bottom;
 
   return (
-    <View style={[styles.fill, { backgroundColor: c.background }]}>
+    <View style={[styles.fill, { backgroundColor: c.background, paddingBottom: covered }]}>
       <ScrollView
         style={styles.fill}
         keyboardShouldPersistTaps="handled"
@@ -47,7 +58,7 @@ export function Screen({
             {
               backgroundColor: c.background,
               borderTopColor: c.border,
-              paddingBottom: Math.max(insets.bottom, spacing.md),
+              paddingBottom: keyboard > 0 ? spacing.sm + 4 : Math.max(insets.bottom, spacing.md),
             },
           ]}>
           {footer}

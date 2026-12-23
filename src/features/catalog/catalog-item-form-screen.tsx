@@ -1,10 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { ActionRow } from '@/components/action-row';
 import { Button } from '@/components/button';
-import { showDialog } from '@/components/dialog';
 import { EmptyState, InlineMessage, LoadingView } from '@/components/feedback';
 import { Group, Screen, Section } from '@/components/layout';
 import { OptionGroup } from '@/components/option-group';
@@ -134,7 +133,7 @@ function CatalogItemForm({ kind, item }: { kind: CatalogKind; item: Item | undef
 
   const confirmDelete = () => {
     if (!current) return;
-    showDialog(
+    Alert.alert(
       kind === 'type' ? t('catalog.delete.typeTitle') : t('catalog.delete.categoryTitle'),
       t('catalog.delete.body', { name: displayName }),
       [
