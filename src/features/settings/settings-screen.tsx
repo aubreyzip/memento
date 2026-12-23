@@ -18,7 +18,7 @@ import { LanguagePicker } from './language-picker';
 
 /**
  * Settings: appearance, language, default currency, reminder privacy (O-070), and a plain
- * statement of where the data lives (PRD §11). Backup and restore open from there; a later
+ * statement of where the data lives (PRD §11). Backup, restore, and collection import open from there; a later
  * slice adds delete all data.
  */
 export function SettingsScreen() {
@@ -76,6 +76,12 @@ export function SettingsScreen() {
                 label={t('settings.restore.open')}
                 hint={t('settings.restore.hint')}
                 onPress={() => router.push('/restore')}
+              />
+              <ActionRow
+                icon="add-circle-outline"
+                label={t('importCollection.title')}
+                hint={t('settings.importCollection.hint')}
+                onPress={() => router.push('/import')}
               />
             </Group>
           </Section>

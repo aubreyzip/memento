@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@/database/connection/sql-database';
+import type { SqlDatabase, SqlValue } from '@/database/connection/sql-database';
 import { initializeSchema } from '@/database/initialize-schema';
 import { MIGRATIONS } from '@/database/migrations';
 import type { Migration } from '@/database/migrations/migration';
@@ -6,6 +6,7 @@ import { DatabaseNewerThanAppError, runMigrations } from '@/database/migrations/
 import { BACKUP_SETTING_KEYS } from '@/domain/backup';
 
 import { BACKUP_TABLES, type BackupMemberName, type BackupRow } from './backup-repository';
+import { nextSortOrder } from './repository-deps';
 
 /** Rows that cannot have come from a complete Memento backup. Holds no content. */
 export class InvalidRecordsError extends Error {
@@ -124,6 +125,12 @@ export interface RestoreRepository {
    * interruption or error at any point leaves the previous data as it was (FR-105, T-027).
    */
   replaceAll(records: StagedRecords): Promise<void>;
+  hasCollection(id: string): Promise<boolean>;
+  /**
+   * Adds the one collection in `records` without changing any existing row (FR-106, O-029), in
+   * one transaction. Resolves to its ID here.
+   */
+  importCollection(records: StagedRecords, newId: () => string): Promise<string>;
   /** Every photo file that a row refers to. */
   mediaFiles(): Promise<string[]>;
   /** Photo files a restore may leave without a row; see `RestoreService`. */
@@ -154,6 +161,95 @@ export class SqliteRestoreRepository implements RestoreRepository {
       for (const { member, table, columns, omitted } of BACKUP_TABLES) {
         await insertRows(this.db, table, [...columns, ...omitted], records[member]);
       }
+    });
+  }
+
+  hasCollection(id: string): Promise<boolean> {
+    return this.has('collections', id);
+  }
+
+  private async has(table: string, id: SqlValue): Promise<boolean> {
+    return (await this.db.get(`SELECT 1 AS found FROM ${table} WHERE id = ?`, [id])) !== undefined;
+  }
+
+  /**
+   * O-029: types and categories are matched by ID and never overwritten; tags are matched by
+   * their folded name. When the collection already exists, the import is a copy: it and all its
+   * rows get new IDs. Otherwise only rows whose ID is taken get one, such as an entry that was
+   * moved to another collection after the export.
+   */
+  importCollection(records: StagedRecords, newId: () => string): Promise<string> {
+    return this.db.transaction(async () => {
+      const [collection] = records.collections;
+      if (!collection || records.collections.length > 1) throw new InvalidRecordsError();
+      const copy = await this.has('collections', collection.id);
+      const freeId = async (table: string, id: SqlValue) =>
+        copy || (await this.has(table, id)) ? newId() : id;
+      const insert = (member: BackupMemberName, row: BackupRow) => {
+        const { table, columns, omitted } = BACKUP_TABLES.find((t) => t.member === member)!;
+        return insertRows(this.db, table, [...columns, ...omitted], [row]);
+      };
+
+      const usedCategories = new Set(records.entries.map((entry) => entry.category_id));
+      const catalog = [
+        {
+          member: 'collection-types',
+          table: 'collection_types',
+          used: (id: SqlValue) => id === collection.collection_type_id,
+        },
+        {
+          member: 'categories',
+          table: 'categories',
+          used: (id: SqlValue) => usedCategories.has(id),
+        },
+      ] as const;
+      for (const { member, table, used } of catalog) {
+        for (const row of records[member]) {
+          if (!used(row.id) || (await this.has(table, row.id))) continue;
+          await insert(member, { ...row, sort_order: await nextSortOrder(this.db, table) });
+        }
+      }
+
+      const collectionId = String(await freeId('collections', collection.id));
+      const sortOrder = await nextSortOrder(this.db, 'collections');
+      await insert('collections', { ...collection, id: collectionId, sort_order: sortOrder });
+
+      const entryIds = new Map<SqlValue, SqlValue>();
+      for (const entry of records.entries) {
+        const id = await freeId('entries', entry.id);
+        entryIds.set(entry.id, id);
+        await insert('entries', { ...entry, id, collection_id: collectionId });
+      }
+      for (const [member, table] of [
+        ['links', 'entry_links'],
+        ['attachments', 'entry_attachments'],
+        ['reminders', 'reminders'],
+      ] as const) {
+        for (const row of records[member]) {
+          // An attachment's ID is new already, and its files are named after it.
+          const id = member === 'attachments' ? row.id : await freeId(table, row.id);
+          await insert(member, { ...row, id, entry_id: entryIds.get(row.entry_id)! });
+        }
+      }
+
+      const tagIds = new Map<SqlValue, SqlValue>();
+      for (const tag of records.tags) {
+        const existing = await this.db.get<{ id: string }>(
+          'SELECT id FROM tags WHERE normalized_name = ?',
+          [tag.normalized_name],
+        );
+        const id = existing?.id ?? ((await this.has('tags', tag.id)) ? newId() : tag.id);
+        tagIds.set(tag.id, id);
+        if (!existing) await insert('tags', { ...tag, id });
+      }
+      for (const row of records['entry-tags']) {
+        await insert('entry-tags', {
+          ...row,
+          entry_id: entryIds.get(row.entry_id)!,
+          tag_id: tagIds.get(row.tag_id)!,
+        });
+      }
+      return collectionId;
     });
   }
 

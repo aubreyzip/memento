@@ -1,6 +1,7 @@
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { DatabaseNewerThanAppError } from '@/database/migrations/run-migrations';
 import { MEDIA_ENCRYPTION, mediaPaths, type MediaVariant } from '@/domain/attachments';
+import type { BackupScope } from '@/domain/backup';
 import { mediaAad, type MediaCipher } from '@/features/photos/media-cipher';
 import type { MediaStore } from '@/features/photos/ports';
 import type { BackupMemberName, BackupRow } from '@/repositories/backup-repository';
@@ -26,6 +27,8 @@ export type BackupSummary = {
   collections: number;
   entries: number;
   photos: number;
+  /** The collection of a `collection` backup, and whether this phone already has it (FR-106). */
+  collection: { name: string; exists: boolean } | null;
 };
 
 export type RestoreProgress =
@@ -60,8 +63,9 @@ const stopIfCancelled = (signal?: AbortSignal) => {
 };
 
 /**
- * Restores full backups (FR-104, FR-105, FR-108, SDD §10.4). `check` opens and validates all of
- * the backup without writing anything; `apply` then replaces the data on this phone.
+ * Restores full backups and imports collections (FR-104 to FR-106, FR-108, SDD §10.4). `check`
+ * opens and validates all of the file without writing anything; `apply` then replaces the data on
+ * this phone, or `importCollection` adds to it.
  *
  * Photos cannot be part of the database transaction, so they get new IDs: restored files never
  * overwrite live ones, even when the backup was made on this phone. Before the first file is
@@ -111,7 +115,7 @@ export class RestoreService {
   async check(
     picked: PickedBackup,
     passphrase: string,
-    { signal, onProgress = () => {} }: RunOptions = {},
+    { scope = 'full', signal, onProgress = () => {} }: RunOptions & { scope?: BackupScope } = {},
   ): Promise<CheckedBackup> {
     stopIfCancelled(signal);
     onProgress({ step: 'opening' });
@@ -122,7 +126,7 @@ export class RestoreService {
       open = false;
     };
     try {
-      const checked = await this.checkSource(source, passphrase, { signal, onProgress });
+      const checked = await this.checkSource(source, passphrase, scope, { signal, onProgress });
       return { ...checked, close };
     } catch (error) {
       close();
@@ -133,11 +137,15 @@ export class RestoreService {
   private async checkSource(
     source: BackupSource,
     passphrase: string,
+    scope: BackupScope,
     { signal, onProgress }: Required<Pick<RunOptions, 'onProgress'>> & RunOptions,
   ): Promise<Omit<CheckedBackup, 'close'>> {
     const backup = await openBackup(this.deps.crypto, source, passphrase);
     stopIfCancelled(signal);
     const { manifest, read } = backup;
+    if (manifest.scope !== scope) {
+      throw new BackupFormatError(manifest.scope === 'full' ? 'is-full-backup' : 'is-collection');
+    }
 
     const unread = new Map(manifest.members.map((member) => [member.path, member]));
     const photos: RestoredPhoto[] = [];
@@ -188,6 +196,14 @@ export class RestoreService {
     }
     // Every part must belong to a record; nothing may be silently left out.
     if (unread.size > 0) throw new BackupFormatError('damaged');
+    const [collection] = records.collections;
+    if (
+      scope === 'collection' &&
+      (records.collections.length !== 1 ||
+        records.entries.some((entry) => entry.collection_id !== collection.id))
+    ) {
+      throw new BackupFormatError('damaged');
+    }
 
     for (const [index, { backupId }] of photos.entries()) {
       stopIfCancelled(signal);
@@ -201,6 +217,13 @@ export class RestoreService {
         collections: records.collections.length,
         entries: records.entries.length,
         photos: photos.length,
+        collection:
+          scope === 'collection'
+            ? {
+                name: String(collection.name),
+                exists: await this.deps.live.hasCollection(String(collection.id)),
+              }
+            : null,
       },
       records,
       photos,
@@ -213,16 +236,36 @@ export class RestoreService {
    * is replaced; when this resolves, the restore is complete. If it rejects, the previous data
    * is unchanged.
    */
-  async apply(
-    checked: CheckedBackup,
-    { signal, onProgress = () => {} }: RunOptions = {},
-  ): Promise<void> {
+  async apply(checked: CheckedBackup, options: RunOptions = {}): Promise<void> {
+    const { live } = this.deps;
+    // The photos of the replaced data lose their rows.
+    const replaced = await live.mediaFiles();
+    await this.withPhotos(checked, options, replaced, () => live.replaceAll(checked.records));
+  }
+
+  /**
+   * Adds a checked collection next to what is on this phone (O-029) and resolves to its ID.
+   * Stopping and errors are as for `apply`.
+   */
+  importCollection(checked: CheckedBackup, options: RunOptions = {}): Promise<string> {
+    const { live, newId } = this.deps;
+    return this.withPhotos(checked, options, [], () =>
+      live.importCollection(checked.records, newId),
+    );
+  }
+
+  /** Writes the photos, then runs `commit`, which gives them their rows in one transaction. */
+  private async withPhotos<T>(
+    { photos, read }: CheckedBackup,
+    { signal, onProgress = () => {} }: RunOptions,
+    replaced: readonly string[],
+    commit: () => Promise<T>,
+  ): Promise<T> {
     const { live, media } = this.deps;
-    const { photos, records, read } = checked;
     const written = photos.flatMap(({ id }) => Object.values(mediaPaths(id)));
     try {
       stopIfCancelled(signal);
-      const known = [...(await live.pendingFiles()), ...(await live.mediaFiles()), ...written];
+      const known = [...(await live.pendingFiles()), ...replaced, ...written];
       await live.setPendingFiles([...new Set(known)]);
       for (const [index, { backupId, id }] of photos.entries()) {
         onProgress({ step: 'photos', done: index, total: photos.length });
@@ -234,7 +277,7 @@ export class RestoreService {
         }
       }
       stopIfCancelled(signal);
-      await live.replaceAll(records);
+      return await commit();
     } finally {
       await this.cleanUp();
     }

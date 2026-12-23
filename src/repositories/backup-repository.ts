@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlValue } from '@/database/connection/sql-database';
 import { BACKUP_SETTING_KEYS } from '@/domain/backup';
+import { DomainError } from '@/domain/errors';
 
 /**
  * What a full backup holds from each table (DATABASE_DESIGN §9), parents before children, so a
@@ -9,11 +10,15 @@ import { BACKUP_SETTING_KEYS } from '@/domain/backup';
  *
  * `omitted` lists columns left out on purpose. Every other column must be in `columns`; a test
  * compares both with the real schema, so a new column cannot be forgotten.
+ *
+ * `inCollection` selects the rows that belong to the export of one collection, whose ID is its
+ * only parameter; null: nothing from this table.
  */
 export const BACKUP_TABLES = [
   {
     member: 'settings',
     table: 'app_settings',
+    inCollection: null,
     columns: ['key', 'value', 'updated_at'],
     omitted: [],
   },
@@ -21,6 +26,7 @@ export const BACKUP_TABLES = [
     // Built-in types and categories too: their order and archived state are the user's.
     member: 'collection-types',
     table: 'collection_types',
+    inCollection: 'id = (SELECT collection_type_id FROM collections WHERE id = ?)',
     columns: [
       'id',
       'key',
@@ -38,6 +44,7 @@ export const BACKUP_TABLES = [
   {
     member: 'categories',
     table: 'categories',
+    inCollection: 'id IN (SELECT category_id FROM entries WHERE collection_id = ?)',
     columns: [
       'id',
       'key',
@@ -56,6 +63,7 @@ export const BACKUP_TABLES = [
   {
     member: 'collections',
     table: 'collections',
+    inCollection: 'id = ?',
     columns: [
       'id',
       'collection_type_id',
@@ -73,6 +81,7 @@ export const BACKUP_TABLES = [
   {
     member: 'entries',
     table: 'entries',
+    inCollection: 'collection_id = ?',
     columns: [
       'id',
       'collection_id',
@@ -101,24 +110,29 @@ export const BACKUP_TABLES = [
   {
     member: 'links',
     table: 'entry_links',
+    inCollection: 'entry_id IN (SELECT id FROM entries WHERE collection_id = ?)',
     columns: ['id', 'entry_id', 'title', 'url', 'sort_order', 'created_at'],
     omitted: [],
   },
   {
     member: 'tags',
     table: 'tags',
+    inCollection:
+      'id IN (SELECT tag_id FROM entry_tags WHERE entry_id IN (SELECT id FROM entries WHERE collection_id = ?))',
     columns: ['id', 'normalized_name', 'display_name', 'created_at'],
     omitted: [],
   },
   {
     member: 'entry-tags',
     table: 'entry_tags',
+    inCollection: 'entry_id IN (SELECT id FROM entries WHERE collection_id = ?)',
     columns: ['entry_id', 'tag_id', 'created_at'],
     omitted: [],
   },
   {
     member: 'attachments',
     table: 'entry_attachments',
+    inCollection: 'entry_id IN (SELECT id FROM entries WHERE collection_id = ?)',
     columns: [
       'id',
       'entry_id',
@@ -136,6 +150,7 @@ export const BACKUP_TABLES = [
   {
     member: 'reminders',
     table: 'reminders',
+    inCollection: 'entry_id IN (SELECT id FROM entries WHERE collection_id = ?)',
     columns: [
       'id',
       'entry_id',
@@ -163,27 +178,39 @@ export type BackupSnapshot = {
 };
 
 export interface BackupRepository {
-  /** Everything a full backup holds from the database, read at one point in time. */
-  snapshot(): Promise<BackupSnapshot>;
+  /**
+   * Everything a backup holds from the database, read at one point in time: all of it, or one
+   * collection with what it needs (FR-101). Rejects with `not-found` for an unknown collection.
+   */
+  snapshot(collectionId?: string): Promise<BackupSnapshot>;
 }
 
 export class SqliteBackupRepository implements BackupRepository {
   constructor(private readonly db: SqlDatabase) {}
 
-  snapshot(): Promise<BackupSnapshot> {
+  snapshot(collectionId?: string): Promise<BackupSnapshot> {
     return this.db.transaction(async () => {
       const version = await this.db.get<{ user_version: number }>('PRAGMA user_version');
       if (!version) throw new Error('The schema version could not be read');
       const records = {} as Record<BackupMemberName, BackupRow[]>;
-      for (const { member, table, columns } of BACKUP_TABLES) {
-        // Names from the fixed list above, never input.
+      for (const { member, table, columns, inCollection } of BACKUP_TABLES) {
+        if (collectionId !== undefined && inCollection === null) {
+          records[member] = [];
+          continue;
+        }
+        // Names and conditions from the fixed list above, never input.
+        const where = collectionId === undefined ? '' : `WHERE ${inCollection}`;
         const rows = await this.db.all<BackupRow>(
-          `SELECT ${columns.join(', ')} FROM ${table} ORDER BY rowid`,
+          `SELECT ${columns.join(', ')} FROM ${table} ${where} ORDER BY rowid`,
+          collectionId === undefined ? [] : [collectionId],
         );
         records[member] =
           member === 'settings'
             ? rows.filter(({ key }) => (BACKUP_SETTING_KEYS as readonly unknown[]).includes(key))
             : rows;
+      }
+      if (collectionId !== undefined && records.collections.length === 0) {
+        throw new DomainError('not-found');
       }
       return { schemaVersion: version.user_version, records };
     });

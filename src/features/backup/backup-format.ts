@@ -3,8 +3,10 @@ import {
   BACKUP_KDF,
   BACKUP_LIMITS,
   BACKUP_SALT_BYTES,
+  BACKUP_SCOPES,
   isAcceptableKdf,
   type BackupKdf,
+  type BackupScope,
 } from '@/domain/backup';
 import {
   ascii,
@@ -40,8 +42,6 @@ const MANIFEST_PATH = 'manifest.json';
 /** Generated names only: no `..`, no absolute paths, nothing to traverse. */
 const MEMBER_PATH = /^(?:records|media)\/[0-9a-z-]+(?:\.[a-z]+){1,2}$/;
 
-export type BackupScope = 'full';
-
 /** What the manifest says about the backup besides its members. */
 export type BackupInfo = {
   scope: BackupScope;
@@ -65,7 +65,10 @@ export type BackupProblem =
   /** The manifest does not open. A wrong password and a changed file look the same. */
   | 'wrong-passphrase-or-damaged'
   /** The password is right, but a part is missing or was changed. */
-  | 'damaged';
+  | 'damaged'
+  /** A readable backup of the other kind, chosen where this kind cannot be used. */
+  | 'is-full-backup'
+  | 'is-collection';
 
 /** `message` never contains backup content. */
 export class BackupFormatError extends Error {
@@ -188,7 +191,10 @@ async function readHeader(source: BackupSource) {
 function parseManifest(value: unknown, start: number, end: number): BackupManifest {
   const damaged = () => new BackupFormatError('damaged');
   if (!isRecord(value) || !isRecord(value.counts) || !Array.isArray(value.members)) throw damaged();
-  if (value.formatVersion !== BACKUP_FORMAT_VERSION || value.scope !== 'full') {
+  if (
+    value.formatVersion !== BACKUP_FORMAT_VERSION ||
+    !(BACKUP_SCOPES as readonly unknown[]).includes(value.scope)
+  ) {
     throw new BackupFormatError('unsupported');
   }
   if (

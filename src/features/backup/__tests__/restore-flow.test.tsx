@@ -1,7 +1,10 @@
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 
 import type { FakeEncryptedStorage } from '@/database/testing/fake-encrypted-storage';
+
+import { createFakeMediaPorts } from '@/features/photos/testing/fake-media';
 
 import type { createFakeBackupPorts } from '../testing/fake-backup';
 import {
@@ -28,10 +31,11 @@ jest.mock('../../../services/backup/device-backup', () => ({
   openStagingDatabase: () => jest.requireActual('../testing/sample-phone').openMemoryDatabase(),
 }));
 
-jest.mock('../../../services/media/device-media', () => {
-  const { createFakeMediaPorts } = jest.requireActual('../../photos/testing/fake-media');
-  return { createDeviceMediaPorts: () => createFakeMediaPorts().ports };
-});
+// Like the phone's storage, the photos and their key outlive a restart of the app.
+let mockMedia: ReturnType<typeof createFakeMediaPorts>;
+jest.mock('../../../services/media/device-media', () => ({
+  createDeviceMediaPorts: () => mockMedia.ports,
+}));
 
 jest.mock('../../../services/ids/random-uuid', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID(),
@@ -63,6 +67,7 @@ describe('restore screen (UC-15)', () => {
     mockStorage = new Storage();
     mockPorts = jest.requireActual('../testing/fake-backup').createFakeBackupPorts();
     mockPorts.files.picked = backup;
+    mockMedia = createFakeMediaPorts();
     alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
   afterEach(() => jest.restoreAllMocks());
@@ -125,5 +130,49 @@ describe('restore screen (UC-15)', () => {
     await press('Choose a backup file');
     expect(await screen.findByText('My backup.memento')).toBeOnTheScreen();
     expect(mockStorage.quarantined).toHaveLength(1);
+  });
+
+  it('exports a collection, then imports it as a copy (FR-101, FR-106)', async () => {
+    await renderRouter('./src/app', { initialUrl: '/restore' });
+    await press('Choose a backup file');
+    await enterPassword(SAMPLE_PASS);
+    await press('Restore this backup');
+    await act(async () => alert.mock.calls[0][2][1].onPress());
+    await press("Memento'yu aç");
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    const collections = () =>
+      mockStorage.file!.db.all<{ id: string }>('SELECT id FROM collections ORDER BY rowid');
+    const [{ id }] = await collections();
+
+    await act(() => router.push(`/collection/${id}`));
+    await press('Koleksiyonu dışa aktar');
+    for (const label of ['Yedek parolası (en az 10 karakter)', 'Parolayı tekrar girin']) {
+      await fireEvent.changeText(await screen.findByLabelText(label), SAMPLE_PASS);
+    }
+    await press('Yedek oluştur');
+    expect(await screen.findByText('Kayıt: 1 · Fotoğraf: 2')).toBeOnTheScreen();
+    const [exported] = [...mockPorts.files.files.values()];
+
+    mockPorts.files.picked = exported;
+    await act(() => router.push('/settings'));
+    await press('Koleksiyon içe aktar');
+    await press('Yedek dosyası seç');
+    await fireEvent.changeText(await screen.findByLabelText('Yedek parolası'), SAMPLE_PASS);
+    await press('Yedeği aç');
+    expect(await screen.findByText(/^Bu koleksiyon sizde zaten var\./)).toBeOnTheScreen();
+    expect(await collections()).toHaveLength(1);
+    await press('Kopya olarak içe aktar');
+    expect(await screen.findByRole('header', { name: 'Synthetic flat' })).toBeOnTheScreen();
+    const all = await collections();
+    expect(all).toHaveLength(2);
+    expect(screen).toHavePathname(`/collection/${all[1].id}`);
+    expect(await screen.findByText('Synthetic flat entry')).toBeOnTheScreen();
+  });
+
+  it('points to the right place when the file is of the other kind', async () => {
+    await renderRouter('./src/app', { initialUrl: '/import' });
+    await press('Choose a backup file');
+    await enterPassword(SAMPLE_PASS);
+    expect(await screen.findByText(/is a backup of everything/)).toBeOnTheScreen();
   });
 });

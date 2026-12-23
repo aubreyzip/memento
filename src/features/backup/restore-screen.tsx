@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
@@ -8,7 +9,9 @@ import { TextField } from '@/components/text-field';
 import { ToggleRow } from '@/components/toggle';
 import { spacing, typography } from '@/design-system/tokens';
 import { useThemeColors } from '@/design-system/use-theme-colors';
+import type { BackupScope } from '@/domain/backup';
 import { formatDay, formatTime } from '@/features/entries/entry-format';
+import { useReminderServices } from '@/features/reminders/reminder-services';
 import type { Translate } from '@/localization/i18n';
 import { useTranslation } from '@/localization/localization-provider';
 
@@ -30,10 +33,15 @@ const problemText = (error: unknown, t: Translate, fallback: string) =>
 /**
  * Full restore (FR-104, FR-105, UC-15): choose a file, enter its password, look at what it
  * holds, and confirm. Nothing on the phone changes before the confirmation.
+ *
+ * With `scope` `collection` the same steps import one collection (FR-106, O-029): it is added
+ * and nothing is replaced, so its review needs no second confirmation.
  */
-export function RestoreScreen() {
+export function RestoreScreen({ scope = 'full' }: { scope?: BackupScope }) {
   const { t } = useTranslation();
   const { service, onRestored } = useRestoreServices();
+  const { requestSync } = useReminderServices();
+  const importing = scope === 'collection';
   const [picked, setPicked] = useState<PickedBackup | null>(null);
   const [checked, setChecked] = useState<CheckedBackup | null>(null);
   const [progress, setProgress] = useState<RestoreProgress | null>(null);
@@ -107,7 +115,7 @@ export function RestoreScreen() {
 
   const check = (backup: PickedBackup, passphrase: string) =>
     run(async (options) => {
-      const result = await service.check(backup, passphrase, options);
+      const result = await service.check(backup, passphrase, { ...options, scope });
       if (options.signal.aborted) {
         result.close();
         return;
@@ -123,8 +131,26 @@ export function RestoreScreen() {
       onRestored(backup.summary);
     }, t('restore.failed'));
 
+  const importCollection = (backup: CheckedBackup) =>
+    run(async (options) => {
+      const id = await service.importCollection(backup, options);
+      requestSync();
+      if (!options.signal.aborted) router.replace(`/collection/${id}`);
+    }, t('importCollection.failed'));
+
   if (progress) {
-    return <BackupProgressView text={progressText(progress, t)} hint={t('restore.keepOpen')} />;
+    const hint = t(importing ? 'importCollection.keepOpen' : 'restore.keepOpen');
+    return <BackupProgressView text={progressText(progress, t)} hint={hint} />;
+  }
+  if (checked?.summary.collection) {
+    return (
+      <ReviewCollection
+        summary={checked.summary}
+        collection={checked.summary.collection}
+        error={error}
+        onImport={() => importCollection(checked)}
+      />
+    );
   }
   if (checked) {
     return <ReviewBackup summary={checked.summary} error={error} onApply={() => apply(checked)} />;
@@ -139,10 +165,18 @@ export function RestoreScreen() {
       />
     );
   }
-  return <ChooseFile error={error} onChoose={choose} />;
+  return <ChooseFile importing={importing} error={error} onChoose={choose} />;
 }
 
-function ChooseFile({ error, onChoose }: { error: string | null; onChoose: () => void }) {
+function ChooseFile({
+  importing,
+  error,
+  onChoose,
+}: {
+  importing: boolean;
+  error: string | null;
+  onChoose: () => void;
+}) {
   const c = useThemeColors();
   const { t } = useTranslation();
   return (
@@ -156,8 +190,13 @@ function ChooseFile({ error, onChoose }: { error: string | null; onChoose: () =>
           onPress={onChoose}
         />
       }>
-      <Text style={[typography.body, { color: c.textPrimary }]}>{t('restore.intro')}</Text>
-      <InlineMessage tone="notice" message={t('restore.replaces')} />
+      <Text style={[typography.body, { color: c.textPrimary }]}>
+        {t(importing ? 'importCollection.intro' : 'restore.intro')}
+      </Text>
+      <InlineMessage
+        tone="notice"
+        message={t(importing ? 'importCollection.keeps' : 'restore.replaces')}
+      />
       {error ? <InlineMessage message={error} /> : null}
     </Screen>
   );
@@ -209,6 +248,7 @@ function EnterPassword({
   );
 }
 
+/** When the backup was made and how much it holds; a collection's own count says nothing. */
 function SummaryLines({ summary }: { summary: BackupSummary }) {
   const c = useThemeColors();
   const { t, language } = useTranslation();
@@ -222,7 +262,13 @@ function SummaryLines({ summary }: { summary: BackupSummary }) {
           time: formatTime(createdAt, language),
         })}
       </Text>
-      <Text style={line}>{t('backup.contents', { collections, entries, photos })}</Text>
+      <Text style={line}>
+        {t(summary.collection ? 'exportCollection.contents' : 'backup.contents', {
+          collections,
+          entries,
+          photos,
+        })}
+      </Text>
     </>
   );
 }
@@ -264,6 +310,48 @@ function ReviewBackup({
         <SummaryLines summary={summary} />
       </View>
       <InlineMessage tone="notice" message={t('restore.replaces')} />
+      {error ? <InlineMessage message={error} /> : null}
+    </Screen>
+  );
+}
+
+function ReviewCollection({
+  summary,
+  collection,
+  error,
+  onImport,
+}: {
+  summary: BackupSummary;
+  collection: { name: string; exists: boolean };
+  error: string | null;
+  onImport: () => void;
+}) {
+  const c = useThemeColors();
+  const { t } = useTranslation();
+  return (
+    <Screen
+      footer={
+        <Button
+          stretch
+          variant="filled"
+          icon="add"
+          label={t(collection.exists ? 'importCollection.applyCopy' : 'importCollection.apply')}
+          onPress={onImport}
+        />
+      }>
+      <View style={styles.summary}>
+        <Text
+          accessibilityRole="header"
+          accessibilityLiveRegion="polite"
+          style={[typography.title, { color: c.textPrimary }]}>
+          {collection.name}
+        </Text>
+        <SummaryLines summary={summary} />
+      </View>
+      <InlineMessage
+        tone="notice"
+        message={t(collection.exists ? 'importCollection.copy' : 'importCollection.keeps')}
+      />
       {error ? <InlineMessage message={error} /> : null}
     </Screen>
   );

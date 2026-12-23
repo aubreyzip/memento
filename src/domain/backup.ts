@@ -73,12 +73,19 @@ export const BACKUP_FILE = {
   mimeType: 'application/octet-stream',
 } as const;
 
-/** `Memento-2026-12-23-1430.memento`, in the phone's local time. */
-export function backupFileName(now: Date): string {
+/** What a backup file holds: everything, or one collection with what it needs (FR-100, FR-101). */
+export const BACKUP_SCOPES = ['full', 'collection'] as const;
+export type BackupScope = (typeof BACKUP_SCOPES)[number];
+
+/**
+ * `Memento-2026-12-23-1430.memento`, or `Memento-collection-…` for one collection, in the
+ * phone's local time. Never the collection's name: file names are not encrypted.
+ */
+export function backupFileName(now: Date, scope: BackupScope = 'full'): string {
   const two = (value: number) => String(value).padStart(2, '0');
   const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   const time = `${two(now.getHours())}${two(now.getMinutes())}`;
-  return `Memento-${day}-${time}.${BACKUP_FILE.extension}`;
+  return `Memento-${scope === 'collection' ? 'collection-' : ''}${day}-${time}.${BACKUP_FILE.extension}`;
 }
 
 /** Unicode NFC, so the same text typed on different keyboards is the same password. */

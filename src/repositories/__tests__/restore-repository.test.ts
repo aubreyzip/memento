@@ -12,12 +12,7 @@ import {
   type BackupMemberName,
   type BackupRow,
 } from '../backup-repository';
-import {
-  InvalidRecordsError,
-  SqliteRestoreRepository,
-  stageRecords,
-  type StagedRecords,
-} from '../restore-repository';
+import { SqliteRestoreRepository, stageRecords, type StagedRecords } from '../restore-repository';
 
 const NOW = '2026-12-23T10:00:00.000Z';
 const now = () => NOW;
@@ -126,22 +121,22 @@ describe('staging backup records (FR-102, FR-108)', () => {
     const [entry] = valid.entries!;
     const { title: _title, ...untitled } = entry;
 
-    const invalid: [Partial<Record<BackupMemberName, unknown>>, unknown][] = [
-      [{ entries: undefined }, InvalidRecordsError],
-      [{ entries: [null] }, InvalidRecordsError],
-      [{ entries: [untitled] }, InvalidRecordsError],
-      [{ entries: [{ ...entry, 'title) --': 'x' }] }, InvalidRecordsError],
-      [{ entries: [{ ...untitled, 'title) --': 'x' }] }, InvalidRecordsError],
-      [{ entries: [{ ...entry, title: { nested: true } }] }, InvalidRecordsError],
+    const invalid: [Partial<Record<BackupMemberName, unknown>>, string][] = [
+      [{ entries: undefined }, 'InvalidRecordsError'],
+      [{ entries: [null] }, 'InvalidRecordsError'],
+      [{ entries: [untitled] }, 'InvalidRecordsError'],
+      [{ entries: [{ ...entry, 'title) --': 'x' }] }, 'InvalidRecordsError'],
+      [{ entries: [{ ...untitled, 'title) --': 'x' }] }, 'InvalidRecordsError'],
+      [{ entries: [{ ...entry, title: { nested: true } }] }, 'InvalidRecordsError'],
       // The schema's own rules: a missing parent, a half-assigned entry, a repeated ID.
-      [{ collections: [] }, Error],
-      [{ entries: [{ ...entry, category_id: null }] }, Error],
-      [{ entries: [entry, entry] }, Error],
+      [{ collections: [] }, 'SqliteError'],
+      [{ entries: [{ ...entry, category_id: null }] }, 'SqliteError'],
+      [{ entries: [entry, entry] }, 'SqliteError'],
     ];
     for (const [change, error] of invalid) {
       staging.close();
       staging = openNodeSqlDatabase();
-      await expect(stage({ ...valid, ...change })).rejects.toBeInstanceOf(error);
+      await expect(stage({ ...valid, ...change })).rejects.toMatchObject({ name: error });
     }
   });
 });

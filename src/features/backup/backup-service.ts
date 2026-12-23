@@ -1,5 +1,5 @@
 import { mediaPaths, type MediaVariant } from '@/domain/attachments';
-import { BACKUP_KDF, backupFileName, type BackupKdf } from '@/domain/backup';
+import { BACKUP_KDF, backupFileName, type BackupKdf, type BackupScope } from '@/domain/backup';
 import { bytesToHex, mediaAad, type MediaCipher } from '@/features/photos/media-cipher';
 import type { MediaStore } from '@/features/photos/ports';
 import { BACKUP_TABLES, type BackupRepository } from '@/repositories/backup-repository';
@@ -20,6 +20,11 @@ export type CreatedBackup = {
   skippedPhotos: number;
 };
 
+type CreateOptions = {
+  onProgress?: (progress: BackupProgress) => void;
+  signal?: AbortSignal;
+};
+
 /** The export was stopped because the user left the screen. */
 export class BackupCancelledError extends Error {
   constructor() {
@@ -31,8 +36,8 @@ export class BackupCancelledError extends Error {
 const VARIANTS: readonly MediaVariant[] = ['original', 'thumbnail'];
 
 /**
- * Creates full backups (FR-100, FR-102, FR-103, O-007, O-028): a logical export of the database
- * and the photos, re-encrypted with a key from the user's password. This phone's database and
+ * Creates backups of everything (FR-100) or of one collection (FR-101) in the same encrypted
+ * format (FR-102, FR-103, O-007, O-028): a logical export of the database and the photos, re-encrypted with a key from the user's password. This phone's database and
  * media keys never enter the file. Never logs content, paths, or the password (NFR-034).
  */
 export class BackupService {
@@ -56,19 +61,31 @@ export class BackupService {
    * Only a backup that opened completely is returned; otherwise nothing is left behind.
    * One at a time: a new export waits until a cancelled one has cleaned up after itself.
    */
-  createFull(
+  createFull(passphrase: string, options: CreateOptions = {}): Promise<CreatedBackup> {
+    return this.enqueue(passphrase, options);
+  }
+
+  /** The same for one collection, its entries (archived ones too), and what they use (O-029). */
+  createCollection(
+    collectionId: string,
     passphrase: string,
-    options: { onProgress?: (progress: BackupProgress) => void; signal?: AbortSignal } = {},
+    options: CreateOptions = {},
   ): Promise<CreatedBackup> {
-    const run = this.last.then(() => this.create(passphrase, options));
+    return this.enqueue(passphrase, options, collectionId);
+  }
+
+  private enqueue(passphrase: string, options: CreateOptions, collectionId?: string) {
+    const run = this.last.then(() => this.create(passphrase, options, collectionId));
     this.last = run.catch(() => {});
     return run;
   }
 
   private async create(
     passphrase: string,
-    options: { onProgress?: (progress: BackupProgress) => void; signal?: AbortSignal },
+    options: CreateOptions,
+    collectionId: string | undefined,
   ): Promise<CreatedBackup> {
+    const scope: BackupScope = collectionId === undefined ? 'full' : 'collection';
     const { records, crypto, files, appVersion, now, kdf = BACKUP_KDF } = this.deps;
     const report = options.onProgress ?? (() => {});
     const stopIfCancelled = () => {
@@ -79,9 +96,9 @@ export class BackupService {
     report({ step: 'preparing' });
     await files.purge();
     const startedAt = now();
-    const fileName = backupFileName(startedAt);
+    const fileName = backupFileName(startedAt, scope);
     try {
-      const snapshot = await records.snapshot();
+      const snapshot = await records.snapshot(collectionId);
       const sink = files.create(fileName);
       let photos = 0;
       try {
@@ -107,7 +124,7 @@ export class BackupService {
           counts[member] = contents[member].length;
         }
         await writer.finish({
-          scope: 'full',
+          scope,
           appVersion,
           schemaVersion: snapshot.schemaVersion,
           createdAt: startedAt.toISOString(),

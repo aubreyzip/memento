@@ -476,6 +476,10 @@ export const en = {
         'This version of Memento cannot read this backup. Update Memento, then try again. Nothing was changed.',
       'wrong-passphrase-or-damaged':
         'The backup did not open. Check the password. If it is right, the file is damaged. Nothing was changed.',
+      'is-full-backup':
+        'This file is a backup of everything, not of one collection. To use it, go to Settings and choose "Restore a backup". Nothing was changed.',
+      'is-collection':
+        'This file holds one collection. To add it, go to Settings and choose "Import a collection". Nothing was changed.',
       damaged:
         'This backup is damaged and cannot be restored. Try another copy of it. Nothing was changed.',
     },
@@ -493,6 +497,26 @@ export const en = {
     doneTitle: 'Your backup is restored',
     doneBody: 'Everything from the backup is on this phone again.',
     continue: 'Open Memento',
+  },
+  exportCollection: {
+    title: 'Export collection',
+    intro:
+      'This makes an encrypted backup file with only this collection: its entries, reminders, and photos, archived entries included. Use it to keep a copy, or to add the collection to Memento on another phone.',
+    contents: 'Entries: {{entries, number}} · Photos: {{photos, number}}',
+    sharing:
+      'If the file is for someone else, they also need the password. Send it to them separately. They can then see everything in this collection.',
+  },
+  importCollection: {
+    title: 'Import a collection',
+    intro:
+      'Choose a file that was made with "Export collection". You will need the password it was made with. You can look at what is in it before anything changes.',
+    keeps: 'The collection is added. Everything already in Memento stays as it is.',
+    copy: 'You already have this collection. It will be added again as a separate copy, and the one you have stays as it is.',
+    apply: 'Import collection',
+    applyCopy: 'Import as a copy',
+    keepOpen: 'Keep Memento open. Leaving this screen stops the import.',
+    failed:
+      'The collection could not be imported. Your data was not changed. Check that the phone has free space, then try again.',
   },
   settings: {
     appearance: {
@@ -527,6 +551,9 @@ export const en = {
     restore: {
       open: 'Restore a backup',
       hint: 'Replaces everything on this phone with a backup file.',
+    },
+    importCollection: {
+      hint: 'Adds one collection from a file. Nothing is replaced.',
     },
     data: {
       label: 'Your data',

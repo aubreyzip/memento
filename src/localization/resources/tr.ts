@@ -483,6 +483,10 @@ export const tr: PartialTranslationResource = {
         "Memento'nun bu sürümü bu yedeği okuyamıyor. Memento'yu güncelleyip tekrar deneyin. Hiçbir şey değişmedi.",
       'wrong-passphrase-or-damaged':
         'Yedek açılmadı. Parolayı kontrol edin. Parola doğruysa dosya hasarlıdır. Hiçbir şey değişmedi.',
+      'is-full-backup':
+        'Bu dosya tek bir koleksiyonun değil, her şeyin yedeği. Kullanmak için Ayarlar\'da "Yedeği geri yükle" seçeneğini seçin. Hiçbir şey değişmedi.',
+      'is-collection':
+        'Bu dosyada tek bir koleksiyon var. Eklemek için Ayarlar\'da "Koleksiyon içe aktar" seçeneğini seçin. Hiçbir şey değişmedi.',
       damaged:
         'Bu yedek hasarlı ve geri yüklenemiyor. Başka bir kopyasını deneyin. Hiçbir şey değişmedi.',
     },
@@ -500,6 +504,26 @@ export const tr: PartialTranslationResource = {
     doneTitle: 'Yedeğiniz geri yüklendi',
     doneBody: 'Yedekteki her şey yeniden bu telefonda.',
     continue: "Memento'yu aç",
+  },
+  exportCollection: {
+    title: 'Koleksiyonu dışa aktar',
+    intro:
+      "Yalnızca bu koleksiyonu içeren şifreli bir yedek dosyası oluşturur: arşivlenenler dahil kayıtları, hatırlatıcıları ve fotoğrafları. Bir kopya saklamak ya da koleksiyonu başka bir telefondaki Memento'ya eklemek için kullanın.",
+    contents: 'Kayıt: {{entries, number}} · Fotoğraf: {{photos, number}}',
+    sharing:
+      'Dosya başka biri içinse ona parola da gerekir. Parolayı ayrı gönderin. Bu kişi koleksiyondaki her şeyi görebilir.',
+  },
+  importCollection: {
+    title: 'Koleksiyon içe aktar',
+    intro:
+      '"Koleksiyonu dışa aktar" ile oluşturulmuş bir dosya seçin. Dosyanın oluşturulduğu parola gerekir. Hiçbir şey değişmeden önce içinde ne olduğunu görebilirsiniz.',
+    keeps: "Koleksiyon eklenir. Memento'da bulunan her şey olduğu gibi kalır.",
+    copy: 'Bu koleksiyon sizde zaten var. Ayrı bir kopya olarak yeniden eklenecek, sizdeki olduğu gibi kalacak.',
+    apply: 'Koleksiyonu içe aktar',
+    applyCopy: 'Kopya olarak içe aktar',
+    keepOpen: "Memento'yu açık tutun. Bu ekrandan çıkmak içe aktarmayı durdurur.",
+    failed:
+      'Koleksiyon içe aktarılamadı. Verileriniz değişmedi. Telefonda boş alan olduğunu kontrol edip tekrar deneyin.',
   },
   settings: {
     appearance: {
@@ -534,6 +558,9 @@ export const tr: PartialTranslationResource = {
     restore: {
       open: 'Yedeği geri yükle',
       hint: 'Bu telefondaki her şeyin yerine bir yedek dosyasını koyar.',
+    },
+    importCollection: {
+      hint: 'Bir dosyadan tek bir koleksiyon ekler. Hiçbir şeyin yerine geçmez.',
     },
     data: {
       label: 'Verileriniz',

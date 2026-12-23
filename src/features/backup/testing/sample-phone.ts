@@ -99,6 +99,12 @@ export async function fillSamplePhone(phone: SamplePhone, name: string) {
   return entry;
 }
 
+/** The bytes of an export of one collection. */
+export async function collectionBytes(phone: SamplePhone, collectionId: string) {
+  const { fileName } = await phone.backup.createCollection(collectionId, SAMPLE_PASS);
+  return phone.files.files.get(fileName)!.slice();
+}
+
 /** The bytes of a backup of `phone`. */
 export async function backupBytes(phone: SamplePhone): Promise<Uint8Array> {
   const { fileName } = await phone.backup.createFull(SAMPLE_PASS);

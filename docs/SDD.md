@@ -356,7 +356,7 @@ manifest | manifest length (uint32)
 3. Decrypt/authenticate into a staging area.
 4. Validate manifest/version, data schema, IDs, and media hashes.
 5. Show a preview/summary.
-6. Require confirmation for the import mode. A full backup restore **replaces** all local data (SRS FR-105); there is no full-backup merge in V1. A collection import either **imports as a copy** or **replaces the existing collection** (SRS FR-106). Merge rules for shared entities (types, categories, tags) are pending decision O-029.
+6. Require confirmation for the import mode. A full backup restore **replaces** all local data (SRS FR-105); there is no full-backup merge in V1. A collection import either **imports as a copy** or **replaces the existing collection** (SRS FR-106). **Superseded by O-029 (Confirmed):** a collection import never replaces; see "Collection export and import" below.
 7. Apply changes using a transaction or recoverable swap strategy.
 8. Reconcile reminders and clean staging artifacts.
 
@@ -368,7 +368,16 @@ A failed import must leave the existing live database and attachments usable.
 - **Check:** the records are loaded into an **in-memory** database in the backup's own schema version, so the constraints of the schema validate them, and are then migrated like any older database. A schema newer than the app is refused. Every member must belong to a record and every photo must match the hash in its row; all photos are decrypted once. Nothing is written to storage. The preview shows the date and the numbers of collections, entries, and photos.
 - **Apply:** after the confirmation, photos are encrypted with this phone's media key and written under **new attachment IDs**, so they never overwrite live files. Then all rows and the portable settings (`BACKUP_SETTING_KEYS`) are replaced in **one transaction** on the live database; the database file and its key stay the same.
 - **Interruption (T-027):** before the first photo is written, the live database records the paths of all old and new photo files (`restore.pendingFiles` in `app_settings`, never exported). After the restore, and at every start, the listed files that no row uses are deleted. Files that are not listed are never touched, because they may belong to a quarantined database (O-019).
-- **Afterwards** the app starts again on the same connection with new services and screens, and the reminder sync schedules the restored reminders (their notification IDs are not in the backup).
+- **Afterwards** the app starts again on Home, on the same connection with new services and screens, and the reminder sync schedules the restored reminders (their notification IDs are not in the backup).
+
+**Collection export and import (Phase 5 slice 5, FR-101, FR-106, O-029).** The same file format with the manifest scope `collection`; `inCollection` in `BACKUP_TABLES` selects the rows: the collection, its entries (archived ones too) with links, tags, photos, and reminders, and the type and categories they use. No settings and no Inbox entries. The file name says that it holds a collection, never which one. Import uses the same choose and check steps, then `importCollection` adds the rows in one transaction and changes no existing row:
+
+- Types and categories are matched by ID. One that is here stays as it is; there is no match by name.
+- Tags are matched by their folded name; the spelling that is here stays.
+- If the collection is already here, the import is a separate copy: the collection and all its rows get new IDs. The review says so before anything changes.
+- Otherwise IDs are kept, except for single rows whose ID is taken, such as an entry that was moved to another collection after the export. Those get new IDs too.
+- The collection, and any type or category that comes with it, goes to the end of the list. Photos and interruptions work as in a full restore.
+- Each screen refuses the other kind of file and says where to use it.
 
 ## 11. Reminder architecture
 

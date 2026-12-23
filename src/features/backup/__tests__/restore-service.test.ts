@@ -78,6 +78,7 @@ describe('full restore (UC-15, FR-104, FR-105, FR-108)', () => {
       collections: 1,
       entries: 2,
       photos: 2,
+      collection: null,
     });
     expect(steps).toEqual([
       { step: 'opening' },

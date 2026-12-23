@@ -25,5 +25,8 @@ describe('backup rules (O-028)', () => {
 
   it('names files by local date and time', () => {
     expect(backupFileName(new Date(2026, 0, 5, 7, 3))).toBe('Memento-2026-01-05-0703.memento');
+    expect(backupFileName(new Date(2026, 0, 5, 7, 3), 'collection')).toBe(
+      'Memento-collection-2026-01-05-0703.memento',
+    );
   });
 });

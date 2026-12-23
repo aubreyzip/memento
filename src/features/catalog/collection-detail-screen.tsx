@@ -24,7 +24,7 @@ import { ListRow } from './list-row';
 /**
  * One collection (FR-010, FR-016, FR-040): who or what it is, then its entries grouped the way
  * people look for them: pinned first, then by category in the catalog's order. Housekeeping
- * (Archive, Delete) sits apart, under "Manage".
+ * (Archive, Export, Delete) sits apart, under "Manage".
  */
 export function CollectionDetailScreen({ id }: { id: string }) {
   const c = useThemeColors();
@@ -234,6 +234,11 @@ export function CollectionDetailScreen({ id }: { id: string }) {
             icon={collection.archivedAt ? 'arrow-undo-outline' : 'archive-outline'}
             label={collection.archivedAt ? t('common.restore') : t('common.archive')}
             onPress={toggleArchived}
+          />
+          <ActionRow
+            icon="share-outline"
+            label={t('exportCollection.title')}
+            onPress={() => router.push(`/collection/${collection.id}/export`)}
           />
           <ActionRow icon="trash-outline" label={t('common.delete')} onPress={confirmDelete} />
         </Group>

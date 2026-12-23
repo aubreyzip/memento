@@ -18,10 +18,17 @@ import { BackupProgressView } from './backup-progress-view';
 import type { BackupProgress, CreatedBackup } from './backup-service';
 import { useBackupService } from './backup-services';
 
-/** Full backup (FR-100, UC-14): set a password, create the file, then save or share it. */
-export function BackupScreen() {
+/**
+ * A backup of everything (FR-100), or of one collection (FR-101): set a password, create the
+ * file, then save or share it (UC-14).
+ */
+export function BackupScreen({ collectionId }: { collectionId?: string }) {
   const [backup, setBackup] = useState<CreatedBackup | null>(null);
-  return backup ? <BackupReady backup={backup} /> : <CreateBackup onCreated={setBackup} />;
+  return backup ? (
+    <BackupReady backup={backup} oneCollection={collectionId !== undefined} />
+  ) : (
+    <CreateBackup collectionId={collectionId} onCreated={setBackup} />
+  );
 }
 
 function progressText(progress: BackupProgress, t: Translate): string {
@@ -31,7 +38,13 @@ function progressText(progress: BackupProgress, t: Translate): string {
   return t(`backup.progress.${progress.step}`);
 }
 
-function CreateBackup({ onCreated }: { onCreated: (backup: CreatedBackup) => void }) {
+function CreateBackup({
+  collectionId,
+  onCreated,
+}: {
+  collectionId: string | undefined;
+  onCreated: (backup: CreatedBackup) => void;
+}) {
   const c = useThemeColors();
   const { t } = useTranslation();
   const service = useBackupService();
@@ -63,7 +76,11 @@ function CreateBackup({ onCreated }: { onCreated: (backup: CreatedBackup) => voi
       const onProgress = (next: BackupProgress) => {
         if (!signal.aborted) setProgress(next);
       };
-      const backup = await service.createFull(passphrase, { signal, onProgress });
+      const options = { signal, onProgress };
+      const backup =
+        collectionId === undefined
+          ? await service.createFull(passphrase, options)
+          : await service.createCollection(collectionId, passphrase, options);
       if (!signal.aborted) onCreated(backup);
     } catch {
       if (controller.signal.aborted) return;
@@ -89,7 +106,9 @@ function CreateBackup({ onCreated }: { onCreated: (backup: CreatedBackup) => voi
           onPress={create}
         />
       }>
-      <Text style={[typography.body, { color: c.textPrimary }]}>{t('backup.intro')}</Text>
+      <Text style={[typography.body, { color: c.textPrimary }]}>
+        {t(collectionId === undefined ? 'backup.intro' : 'exportCollection.intro')}
+      </Text>
       <Section>
         <TextField
           label={t('backup.password', { min: BACKUP_PASSPHRASE_MIN })}
@@ -125,7 +144,7 @@ function fileSize(bytes: number, t: Translate): string {
     : t('backup.kilobytes', { size: Math.ceil(bytes / KILOBYTE) });
 }
 
-function BackupReady({ backup }: { backup: CreatedBackup }) {
+function BackupReady({ backup, oneCollection }: { backup: CreatedBackup; oneCollection: boolean }) {
   const c = useThemeColors();
   const { t } = useTranslation();
   const service = useBackupService();
@@ -166,7 +185,7 @@ function BackupReady({ backup }: { backup: CreatedBackup }) {
         </Text>
         <Text style={[typography.body, { color: c.textPrimary }]}>{t('backup.readyBody')}</Text>
         <Text style={[typography.bodySmall, { color: c.textSecondary }]}>
-          {t('backup.contents', {
+          {t(oneCollection ? 'exportCollection.contents' : 'backup.contents', {
             collections: backup.collections,
             entries: backup.entries,
             photos: backup.photos,
@@ -176,6 +195,9 @@ function BackupReady({ backup }: { backup: CreatedBackup }) {
           {`${backup.fileName} · ${fileSize(backup.sizeBytes, t)}`}
         </Text>
       </View>
+      {oneCollection ? (
+        <InlineMessage tone="notice" message={t('exportCollection.sharing')} />
+      ) : null}
       {backup.skippedPhotos > 0 ? (
         <InlineMessage message={t('backup.skippedPhotos', { count: backup.skippedPhotos })} />
       ) : null}

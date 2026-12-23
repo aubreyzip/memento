@@ -65,7 +65,8 @@ export default function RootLayout() {
 
 /**
  * Runs the app on the open database, and starts it again after a restore: with new services and
- * screens, so nothing keeps showing or saving data that was replaced.
+ * screens, so nothing keeps showing or saving data that was replaced. The router forgets its
+ * screens while `RestoredScreen` is shown, so the new session begins on Home.
  */
 function AppSession({ db, restoring }: { db: ClosableSqlDatabase; restoring: boolean }) {
   const [session, setSession] = useState<{ id: number; restored: BackupSummary | null }>({
@@ -186,7 +187,7 @@ function App({
                     {announced ? (
                       <RestoredScreen summary={announced} onContinue={() => setAnnounced(null)} />
                     ) : (
-                      <RootStack initial={restored ? '/' : openRestore ? '/restore' : null} />
+                      <RootStack openRestore={openRestore} />
                     )}
                   </NavigationTheme>
                 </RestoreServicesProvider>
@@ -204,22 +205,18 @@ function App({
  * Pushed screens share one calm header: the cream background without a shadow line, so the
  * header reads as part of the page.
  */
-function RootStack({ initial }: { initial: '/' | '/restore' | null }) {
+function RootStack({ openRestore }: { openRestore: boolean }) {
   const { t } = useTranslation();
   const c = useThemeColors();
   // A tapped reminder opens its entry (SDD §11, T-019).
   useOpenEntryFromNotification();
   const ready = Boolean(useRootNavigationState()?.key);
   useEffect(() => {
-    if (!ready || initial === null) return;
+    if (!ready || !openRestore) return;
     // On the next tick, once the first screens are mounted (see `useOpenEntryFromNotification`).
-    const timer = setTimeout(() => {
-      // The router remembers the screen the restore was started from; leave it.
-      if (initial === '/') router.dismissTo('/');
-      else router.push(initial);
-    }, 0);
+    const timer = setTimeout(() => router.push('/restore'), 0);
     return () => clearTimeout(timer);
-  }, [initial, ready]);
+  }, [openRestore, ready]);
   return (
     <Stack
       screenOptions={{
@@ -234,6 +231,11 @@ function RootStack({ initial }: { initial: '/' | '/restore' | null }) {
       <Stack.Screen name="catalog/index" options={{ title: t('catalog.title') }} />
       <Stack.Screen name="backup" options={{ title: t('backup.title') }} />
       <Stack.Screen name="restore" options={{ title: t('restore.title') }} />
+      <Stack.Screen name="import" options={{ title: t('importCollection.title') }} />
+      <Stack.Screen
+        name="collection/[id]/export"
+        options={{ title: t('exportCollection.title') }}
+      />
       <Stack.Screen name="inbox" options={{ title: t('inbox.title') }} />
     </Stack>
   );
