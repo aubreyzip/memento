@@ -2,6 +2,7 @@ import {
   BACKUP_KEY_BYTES,
   BACKUP_SALT_BYTES,
   isAcceptableKdf,
+  normalizePassphrase,
   type BackupKdf,
 } from '@/domain/backup';
 
@@ -22,7 +23,7 @@ export async function deriveBackupKey(
   if (!isAcceptableKdf(kdf)) throw new RangeError('Unsupported key derivation settings');
   if (salt.length !== BACKUP_SALT_BYTES) throw new RangeError('Unsupported salt length');
   const key = await argon2id({
-    password: new TextEncoder().encode(passphrase.normalize('NFC')),
+    password: new TextEncoder().encode(normalizePassphrase(passphrase)),
     salt,
     memoryKiB: kdf.memoryKiB,
     passes: kdf.passes,

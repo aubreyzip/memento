@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { ActionRow } from '@/components/action-row';
 import { FadeIn } from '@/components/feedback';
 import { Group, Screen, ScreenHeader, Section } from '@/components/layout';
 import { ToggleRow } from '@/components/toggle';
@@ -16,7 +18,8 @@ import { LanguagePicker } from './language-picker';
 
 /**
  * Settings: appearance, language, default currency, reminder privacy (O-070), and a plain
- * statement of where the data lives (PRD §11). Later phases add their sections (app lock, backup, delete all data).
+ * statement of where the data lives (PRD §11). The backup opens from there; later slices
+ * add restore and delete all data.
  */
 export function SettingsScreen() {
   const c = useThemeColors();
@@ -61,6 +64,14 @@ export function SettingsScreen() {
                 {t('settings.data.body')}
               </Text>
             </View>
+            <Group>
+              <ActionRow
+                icon="archive-outline"
+                label={t('settings.backup.open')}
+                hint={t('settings.backup.hint')}
+                onPress={() => router.push('/backup')}
+              />
+            </Group>
           </Section>
           <View style={styles.colophon}>
             <Text style={[typography.heading, styles.wordmark, { color: c.textPrimary }]}>

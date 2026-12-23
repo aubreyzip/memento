@@ -115,6 +115,8 @@ export const tr: PartialTranslationResource = {
     'reminder-needs-date':
       'Önce bu kayda bir tarih ekleyin ya da bunun yerine bir tarih ve saat seçin.',
     'reminder-in-past': 'Bu zaman geçti. Daha ileri bir zaman seçin.',
+    'passphrase-too-short': 'En az {{min, number}} karakter kullanın.',
+    'passphrase-mismatch': 'İki parola aynı değil.',
     'not-found': 'Bu öğe artık mevcut değil.',
     'built-in': 'Yerleşik öğeler yeniden adlandırılamaz veya silinemez.',
     'in-use': 'Bu öğe hâlâ kullanımda olduğu için silinemez. Bunun yerine arşivleyebilirsiniz.',
@@ -423,6 +425,39 @@ export const tr: PartialTranslationResource = {
       GENERAL_NOTES: 'Genel Notlar',
     },
   },
+  backup: {
+    title: 'Her şeyi yedekle',
+    intro:
+      'Yedek; koleksiyonlarınızı, kayıtlarınızı, hatırlatıcılarınızı ve fotoğraflarınızı içeren tek bir şifreli dosyadır. Telefonun kaybolması veya değişmesi ihtimaline karşı onu bu telefondan başka bir yerde saklayın.',
+    password: 'Yedek parolası (en az {{min, number}} karakter)',
+    repeat: 'Parolayı tekrar girin',
+    show: 'Parolayı göster',
+    unrecoverable:
+      'Bu parolayı bir yere yazın. Parola olmadan yedek açılamaz ve Memento dahil hiç kimse onu sıfırlayamaz.',
+    create: 'Yedek oluştur',
+    keepOpen: "Memento'yu açık tutun. Bu ekrandan çıkmak yedeklemeyi durdurur.",
+    progress: {
+      preparing: 'Yedeğiniz hazırlanıyor',
+      photos: 'Fotoğraf ekleniyor: {{done, number}} / {{total, number}}',
+      checking: 'Yedeğin açıldığı kontrol ediliyor',
+    },
+    failed:
+      'Yedek oluşturulamadı. Verileriniz değişmedi. Telefonda boş alan olduğunu kontrol edip tekrar deneyin.',
+    readyTitle: 'Şimdi güvenli bir yere koyun',
+    readyBody:
+      'Yedek oluşturuldu ve kontrol edildi, ancak henüz kaydedilmedi. Memento kendisi için bir kopya saklamaz.',
+    contents:
+      'Koleksiyon: {{collections, number}} · Kayıt: {{entries, number}} · Fotoğraf: {{photos, number}}',
+    megabytes: '{{size, number}} MB',
+    kilobytes: '{{size, number}} KB',
+    skippedPhotos:
+      'Bu yedekte eksik olan fotoğraf sayısı: {{count, number}}. Bu telefonda açılamadılar.',
+    saveToPhone: 'Bir klasöre kaydet',
+    share: 'Paylaş',
+    saved: 'Seçtiğiniz klasöre kaydedildi.',
+    saveFailed: 'Yedek oraya kaydedilemedi. Başka bir klasör deneyin.',
+    shareFailed: 'Paylaşım açılamadı. Tekrar deneyin ya da yedeği bir klasöre kaydedin.',
+  },
   settings: {
     appearance: {
       label: 'Görünüm',
@@ -448,6 +483,10 @@ export const tr: PartialTranslationResource = {
       hide: 'Hatırlatıcı içeriğini gizle',
       hideHint:
         'Bildirimlerde kaydın başlığı yerine "Memento hatırlatıcısı" yazar, böylece kilit ekranında görünmez.',
+    },
+    backup: {
+      open: 'Her şeyi yedekle',
+      hint: 'Tüm kayıtlarınızı ve fotoğraflarınızı içeren tek bir şifreli dosya.',
     },
     data: {
       label: 'Verileriniz',

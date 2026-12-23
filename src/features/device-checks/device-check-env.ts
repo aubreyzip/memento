@@ -7,9 +7,9 @@ import {
   databaseDirectoryFile,
   databaseDirectoryUri,
 } from '@/services/files/expo-database-files';
+import { createDeviceBackupPorts } from '@/services/backup/device-backup';
 import { expoAesGcm } from '@/services/media/expo-aes-gcm';
 import { createExpoNotificationPort } from '@/services/notifications/expo-notification-port';
-import { quickCryptoArgon2id } from '@/services/security/quick-crypto-argon2id';
 import { createSecureStoreKeyStore } from '@/services/security/secure-store-key-store';
 
 import type { DeviceCheckEnv } from './run-device-checks';
@@ -20,7 +20,7 @@ export const CHECK_KEY_NAME = 'memento.device-check-key.v1';
 
 /**
  * Device wiring for the on-device checks: expo-sqlite (SQLCipher), SecureStore, files, AES-GCM,
- * Argon2id, and Expo Notifications.
+ * Argon2id, backup files, and Expo Notifications.
  */
 export function createDeviceCheckEnv(): DeviceCheckEnv {
   return {
@@ -46,7 +46,7 @@ export function createDeviceCheckEnv(): DeviceCheckEnv {
     randomBytes: getRandomBytes,
     now: () => new Date(),
     aesGcm: expoAesGcm,
-    argon2id: quickCryptoArgon2id,
+    backup: createDeviceBackupPorts(),
     notifications: createExpoNotificationPort(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };

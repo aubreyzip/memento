@@ -1,6 +1,7 @@
 import { BACKUP_KDF } from '@/domain/backup';
 import { deriveBackupKey } from '@/features/backup/backup-key';
-import type { Argon2id } from '@/features/backup/ports';
+import { decodeJson, encodeJson, openBackup, writeBackup } from '@/features/backup/backup-format';
+import type { BackupCrypto, BackupFiles, BackupSource } from '@/features/backup/ports';
 import { bytesToHex } from '@/features/photos/media-cipher';
 
 /**
@@ -37,6 +38,31 @@ export const BACKUP_KEY_VECTOR = {
   expected: '49c6ccf04aa1b41d1592bab3dce8996140ac1b96694600aa23662bc70372e99f',
 } as const;
 
+/**
+ * A complete format version 1 backup made with Node (OpenSSL), base64. It must stay readable by
+ * every later Memento: never regenerate it. Its password is `BACKUP_KEY_VECTOR.passphrase`.
+ */
+export const BACKUP_FILE_VECTOR = {
+  file:
+    'TU1CSwAAAIh7ImZvcm1hdFZlcnNpb24iOjEsImtkZiI6eyJhbGdvcml0aG0iOiJhcmdvbjJpZCIsIm1lbW9yeUtp' +
+    'QiI6MTAyNCwicGFzc2VzIjoxLCJwYXJhbGxlbGlzbSI6MX0sInNhbHQiOiI1NTYwODI2YTg5NjU1ZTllMTRmMjY0' +
+    'Y2NjMWU0NDFhYyJ9dzndGlezpmuAyrSYeco6ZSUGjNcQ39kI7cEtdg1v8YrBiJgeG45LfPdwm0X6Avlyg4rWkIdz' +
+    '9ItT4nZYXhN60GhoebAkJ8MdOdJMYZnbhWtNF7ECMMFZAKmoyycSrDRVUprldI0XpdaZTH/Zw62n/vgeHNZuWpIx' +
+    'xJxIVRcEkmW3okX6h8HooEpj+00qx9/4pRYkxNE16A3yEVy9bmeRiNC526AtqZEFo59YO4qWaGBq8HcVf0L/yGh1' +
+    'zmdE4GeCCbC6tWdCiJbZ8qwcUSnMBE6wMPxFCAznB2Tfp6J88wtab/kLQKHvLrT/EWDP8DbJY7slXHxn5lOlhDHp' +
+    '6SlaeA7FOdvX60s2M53J9UeOs0p66MZSnHbXD5Jcjx6yPVgI9Vo8Xame2ooCJN5t/KD1zAHmpqXxs8cGISrVj1Lz' +
+    'iKw6iSQFPu0M4WZxYtc5JGQP7zr+8oOZ1QDHNanolgwiu0PK/yQwRzdNE47u6hjfDjt2cPmGbVLxIK0Zh9DPRqUp' +
+    'rcaitoGOTfYL1agcPBoI1Cm1pRTQ0t/TQEu8hTx/M9wsL9RXLPGmKX8r14guFXx1Qu9bgG/vDrxXEkA+LXE4mZuq' +
+    'aOVSr8/sAOAGaunVC+fi4zetvBmnyISzvWGMpYIO5wLWGK6Matqj2jwlgpx0wpEC51Kywh1TtHgkPL4ojJ8S9d4Q' +
+    'jrnrVxKyB1vzhiQOw8w7D4doJga4ZMVxuqQrd/LFOfPnVaibrPtQ2y3C3jVGSQL9TuVwLOwAAAHT',
+  photo: { path: 'media/00000000-0000-4000-8000-0000000000b1.bin', content: 'synthetic photo' },
+  entries: { path: 'records/entries.json', content: [{ title: 'Şule için lamba' }] },
+};
+
+const CHECK_BACKUP_NAME = 'device-check.memento';
+/** Larger than a stored photo, so the file is written and read in more than one step. */
+const CHECK_MEMBER_BYTES = 3 * 1024 * 1024;
+
 /** Longer than this for one key would make a backup feel broken. */
 export const G10_MAX_MS = 5_000;
 
@@ -46,7 +72,26 @@ function expectThat(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-export async function runBackupChecks(check: Check, argon2id: Argon2id): Promise<void> {
+async function rejects(task: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await task();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+const bytesSource = (bytes: Uint8Array): BackupSource => ({
+  size: bytes.length,
+  read: async (offset, length) => bytes.slice(offset, offset + length),
+});
+
+export async function runBackupChecks(
+  check: Check,
+  crypto: BackupCrypto,
+  files: BackupFiles,
+): Promise<void> {
+  const { argon2id } = crypto;
   await check('backup-argon2id-rfc9106', 'G10', async () => {
     const tag = bytesToHex(await argon2id(RFC_9106_VECTOR.input));
     expectThat(tag === RFC_9106_VECTOR.expected, `differs from RFC 9106: ${tag}`);
@@ -69,5 +114,53 @@ export async function runBackupChecks(check: Check, argon2id: Argon2id): Promise
     const text = `${BACKUP_KDF.memoryKiB / 1024} MiB, ${BACKUP_KDF.passes} passes: ${ms} ms`;
     expectThat(ms <= G10_MAX_MS, `too slow: ${text}`);
     return text;
+  });
+
+  await check('backup-file-vector', 'G10', async () => {
+    const { file, photo, entries } = BACKUP_FILE_VECTOR;
+    const bytes = Uint8Array.from(atob(file), (ch) => ch.charCodeAt(0));
+    const backup = await openBackup(crypto, bytesSource(bytes), BACKUP_KEY_VECTOR.passphrase);
+    const content = String.fromCharCode(...(await backup.read(photo.path)));
+    expectThat(content === photo.content, 'photo content differs');
+    const rows = JSON.stringify(decodeJson(await backup.read(entries.path)));
+    expectThat(rows === JSON.stringify(entries.content), 'records differ');
+    return 'a backup made with Node opens here';
+  });
+
+  await check('backup-file-round-trip', 'G10', async () => {
+    const passphrase = 'synthetic check passphrase';
+    const path = 'records/check.json';
+    const text = 'ş'.repeat(CHECK_MEMBER_BYTES / 2);
+    const started = Date.now();
+    try {
+      const sink = files.create(CHECK_BACKUP_NAME);
+      try {
+        const writer = await writeBackup(crypto, sink, passphrase);
+        await writer.add(path, encodeJson(text));
+        await writer.finish({
+          scope: 'full',
+          appVersion: 'check',
+          schemaVersion: 0,
+          createdAt: new Date(started).toISOString(),
+          counts: {},
+        });
+      } finally {
+        sink.close();
+      }
+      const source = files.open(CHECK_BACKUP_NAME);
+      try {
+        const backup = await openBackup(crypto, source, passphrase);
+        expectThat(decodeJson(await backup.read(path)) === text, 'content differs');
+        expectThat(
+          await rejects(() => openBackup(crypto, source, `${passphrase}!`)),
+          'wrong password accepted',
+        );
+        return `${source.size} bytes written, read back, and refused to a wrong password in ${Date.now() - started} ms`;
+      } finally {
+        source.close();
+      }
+    } finally {
+      await files.purge();
+    }
   });
 }

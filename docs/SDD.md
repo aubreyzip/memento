@@ -320,26 +320,21 @@ Start with parameterized local SQL. SQLite FTS5 may be enabled for title/descrip
 - Encrypted before leaving the app through the OS share/save interface.
 - Detects corruption, unsupported versions, wrong passwords, missing files, and incompatible data before destructive changes.
 
-### 10.2 Proposed archive layout
+### 10.2 Archive layout (format version 1)
 
-The following is a logical layout inside an encrypted `.memento` container, not a mandate to use a particular ZIP/crypto library:
+Implemented in Phase 5 slice 3, `src/features/backup/backup-format.ts`. One `.memento` file, integers big-endian:
 
 ```text
-manifest.json
-records/
-  collections.json
-  collection-types.json
-  categories.json
-  entries.json
-  links.json
-  tags.json
-  entry-tags.json
-  reminders.json
-media/
-  <opaque-id>.bin
+"MMBK" | header length (uint32) | header (JSON: formatVersion, kdf, salt)
+member | member | …
+manifest | manifest length (uint32)
 ```
 
-Manifest should include format version, app version, export timestamp, export scope, record counts, media manifest, and integrity hashes. Never put a passphrase or raw key in the archive metadata.
+- Each member and the manifest is its own AES-256-GCM blob, `IV (12) | ciphertext | tag (16)`, with the additional data `memento-backup-v1|<path>` (O-007).
+- Members: `media/<id>.bin` and `media/<id>.thumb.bin` (decrypted from this phone's store, then sealed with the backup key), then `records/<name>.json` for settings, collection-types, categories, collections, entries, links, tags, entry-tags, attachments, and reminders.
+- The manifest holds the scope, app version, database schema version, creation time, row counts, and each member's path, offset, length, and SHA-256. It is encrypted and comes last, so a backup is written in one pass and its contents and structure are not visible without the password.
+- Records are rows with their column names. `BACKUP_TABLES` (`src/repositories/backup-repository.ts`) lists every column that is included or left out on purpose; a test compares it with the schema. Device-local columns (file paths, media encryption, notification IDs) are left out. The schema version lets a later app load an older backup into its own schema and migrate it.
+- Readers enforce `BACKUP_LIMITS` before allocating memory, and accept only generated member paths.
 
 ### 10.3 Cryptography
 
@@ -350,7 +345,8 @@ Manifest should include format version, app version, export timestamp, export sc
 - Set reasonable passphrase guidance and handle incorrect passwords without exposing whether a file contains user data.
 - Document crypto choices and test vectors before implementation is accepted.
 - The backup is a **logical export** (records and media), not a copy of the SQLCipher database file. The device-specific database and media keys never enter the archive. Export reads data through the keyed connection, decrypts media with the device media key if attachments are app-encrypted, and encrypts the archive with a key derived from the user's passphrase. Restore on another device writes the data into that device's own encrypted database and media store. This keeps cross-device restore independent of device keys.
-- **Key derivation (Phase 5 slice 2):** `deriveBackupKey` (`src/features/backup/backup-key.ts`) turns the passphrase into a 256-bit key with Argon2id v1.3: 64 MiB, 3 passes, 4 lanes (second recommended option of RFC 9106 §4), 16-byte salt. The settings live in `BACKUP_KDF` (`src/domain/backup.ts`) and will be written to each backup header. Settings read from a file are untrusted and refused above `BACKUP_KDF_CEILING`. The passphrase is normalized to Unicode NFC first, so the same text typed on different keyboards gives the same key. Argon2id is a port: `react-native-quick-crypto` on the device, loaded on first use, and Node in tests.
+- **Key derivation (Phase 5 slice 2):** `deriveBackupKey` (`src/features/backup/backup-key.ts`) turns the passphrase into a 256-bit key with Argon2id v1.3: 64 MiB, 3 passes, 4 lanes (second recommended option of RFC 9106 §4), 16-byte salt. The settings live in `BACKUP_KDF` (`src/domain/backup.ts`) and are written to each backup header. Settings read from a file are untrusted and refused above `BACKUP_KDF_CEILING`. The passphrase is normalized to Unicode NFC first, so the same text typed on different keyboards gives the same key. Argon2id is a port: `react-native-quick-crypto` on the device, loaded on first use, and Node in tests.
+- **Export (Phase 5 slice 3):** `BackupService` reads all records in one transaction, writes the encrypted file to `<cache>/backups/`, and reads all of it back before offering it. No plaintext is written. The folder is purged at startup and before each export, not right after sharing, because the receiving app may still be reading the file.
 - Format and KDF selection is decision O-007. Whether encryption is mandatory is decision O-028.
 
 ### 10.4 Import safety

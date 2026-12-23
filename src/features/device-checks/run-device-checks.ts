@@ -12,7 +12,7 @@ import type {
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { MIGRATIONS } from '@/database/migrations';
 import { BUILT_IN_CATEGORIES, BUILT_IN_COLLECTION_TYPES } from '@/domain/catalog';
-import type { Argon2id } from '@/features/backup/ports';
+import type { BackupCrypto, BackupFiles } from '@/features/backup/ports';
 import type { AesGcm } from '@/features/photos/media-cipher';
 import type { NotificationPort } from '@/features/reminders/ports';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
@@ -49,7 +49,7 @@ export type DeviceCheckEnv = {
   /** The AES-GCM implementation photos use (G8). */
   aesGcm: AesGcm;
   /** The password key derivation backups use (G10). */
-  argon2id: Argon2id;
+  backup: { crypto: BackupCrypto; files: BackupFiles };
   /** The notification port reminders use (G9). */
   notifications: NotificationPort;
   /** Waits; the G9 delivery check polls while a notification comes due. */
@@ -447,8 +447,8 @@ export async function runDeviceChecks(env: DeviceCheckEnv): Promise<DeviceCheckR
     // --- G8: photo encryption (O-008). ---
     await runMediaChecks(check, env.aesGcm, env.randomBytes);
 
-    // --- G10: backup key derivation (O-007). ---
-    await runBackupChecks(check, env.argon2id);
+    // --- G10: backup key derivation and the backup file (O-007). ---
+    await runBackupChecks(check, env.backup.crypto, env.backup.files);
 
     // --- G9: local notifications (O-069). Last, since it may open system screens. ---
     await runNotificationChecks(check, env.notifications, env.now, env.sleep);

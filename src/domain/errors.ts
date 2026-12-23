@@ -48,7 +48,11 @@ export type DomainErrorCode =
   /** A before-the-date reminder needs an entry with a date (O-068). */
   | 'reminder-needs-date'
   /** A reminder that would never fire. */
-  | 'reminder-in-past';
+  | 'reminder-in-past'
+  /** A new backup password is under the minimum length (O-028). */
+  | 'passphrase-too-short'
+  /** The password and its repetition differ. */
+  | 'passphrase-mismatch';
 
 /** Numbers shown in the message, such as a limit (`{{max}}`). Never user content. */
 export type DomainErrorValues = Readonly<Record<string, number>>;

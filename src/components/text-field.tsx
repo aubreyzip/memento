@@ -22,6 +22,7 @@ export function TextField({
   autoFocus,
   placeholder,
   size = 'regular',
+  secret,
 }: {
   label: string;
   value: string;
@@ -34,6 +35,8 @@ export function TextField({
   autoFocus?: boolean;
   placeholder?: string;
   size?: 'regular' | 'large';
+  /** A password: masked, or shown on request. Either way the keyboard must not learn it. */
+  secret?: 'hidden' | 'shown';
 }) {
   const c = useThemeColors();
   const [focused, setFocused] = useState(false);
@@ -48,8 +51,11 @@ export function TextField({
         onChangeText={onChangeText}
         multiline={multiline}
         maxLength={maxLength}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
+        keyboardType={secret === 'shown' ? 'visible-password' : keyboardType}
+        secureTextEntry={secret === 'hidden'}
+        autoComplete={secret ? 'off' : undefined}
+        autoCorrect={secret ? false : undefined}
+        autoCapitalize={secret ? 'none' : autoCapitalize}
         autoFocus={autoFocus}
         placeholder={placeholder}
         onFocus={() => setFocused(true)}

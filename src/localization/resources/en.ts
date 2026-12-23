@@ -108,6 +108,8 @@ export const en = {
     'invalid-reminder': 'Choose a day and time for the reminder.',
     'reminder-needs-date': 'Add a date to this entry first, or pick a date and time instead.',
     'reminder-in-past': 'That time has already passed. Pick a later one.',
+    'passphrase-too-short': 'Use {{min, number}} characters or more.',
+    'passphrase-mismatch': 'The two passwords are not the same.',
     'not-found': 'This item no longer exists.',
     'built-in': 'Built-in items cannot be renamed or deleted.',
     'in-use': 'This is still in use, so it cannot be deleted. You can archive it instead.',
@@ -415,6 +417,39 @@ export const en = {
       GENERAL_NOTES: 'General Notes',
     },
   },
+  backup: {
+    title: 'Back up everything',
+    intro:
+      'A backup is one encrypted file with your collections, entries, reminders, and photos. Keep it somewhere other than this phone, in case the phone is lost or replaced.',
+    password: 'Backup password (at least {{min, number}} characters)',
+    repeat: 'Repeat the password',
+    show: 'Show password',
+    unrecoverable:
+      'Write this password down. Without it the backup cannot be opened, and nobody can reset it, including Memento.',
+    create: 'Create backup',
+    keepOpen: 'Keep Memento open. Leaving this screen stops the backup.',
+    progress: {
+      preparing: 'Preparing your backup',
+      photos: 'Adding photo {{done, number}} of {{total, number}}',
+      checking: 'Checking that the backup opens',
+    },
+    failed:
+      'The backup could not be created. Your data was not changed. Check that the phone has free space, then try again.',
+    readyTitle: 'Now put it somewhere safe',
+    readyBody:
+      'The backup was created and checked, but it is not saved yet. Memento keeps no copy of its own.',
+    contents:
+      'Collections: {{collections, number}} · Entries: {{entries, number}} · Photos: {{photos, number}}',
+    megabytes: '{{size, number}} MB',
+    kilobytes: '{{size, number}} KB',
+    skippedPhotos:
+      'Photos missing from this backup: {{count, number}}. They could not be opened on this phone.',
+    saveToPhone: 'Save to a folder',
+    share: 'Share',
+    saved: 'Saved to the folder you chose.',
+    saveFailed: 'The backup could not be saved there. Try another folder.',
+    shareFailed: 'Sharing did not open. Try again, or save the backup to a folder.',
+  },
   settings: {
     appearance: {
       label: 'Appearance',
@@ -440,6 +475,10 @@ export const en = {
       hide: 'Hide reminder content',
       hideHint:
         'Notifications say "Memento reminder" instead of the entry\'s title, so it does not show on the lock screen.',
+    },
+    backup: {
+      open: 'Back up everything',
+      hint: 'One encrypted file with all your entries and photos.',
     },
     data: {
       label: 'Your data',

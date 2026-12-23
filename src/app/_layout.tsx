@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -6,6 +7,8 @@ import { startDatabase } from '@/database/bootstrap/start-database';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
 import { AppearanceProvider, useAppearance } from '@/design-system/appearance-provider';
 import { useThemeColors } from '@/design-system/use-theme-colors';
+import { BackupService } from '@/features/backup/backup-service';
+import { BackupServiceProvider } from '@/features/backup/backup-services';
 import {
   CatalogServicesProvider,
   createCatalogServices,
@@ -24,7 +27,9 @@ import { DatabaseGate } from '@/features/startup/database-gate';
 import { StartupLoadingScreen } from '@/features/startup/startup-screens';
 import { createI18n } from '@/localization/i18n';
 import { LocalizationProvider, useTranslation } from '@/localization/localization-provider';
+import { SqliteBackupRepository } from '@/repositories/backup-repository';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
+import { createDeviceBackupPorts } from '@/services/backup/device-backup';
 import { randomUUID } from '@/services/ids/random-uuid';
 import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
@@ -45,11 +50,12 @@ export default function RootLayout() {
 
 function createAppServices(db: ClosableSqlDatabase) {
   const settings = new SqliteSettingsRepository(db);
+  const media = createDeviceMediaPorts();
   let scheduler: ReminderScheduler | undefined;
   const catalog = createCatalogServices(
     db,
     { now: () => new Date().toISOString(), newId: randomUUID, timeZone: deviceTimeZone },
-    createDeviceMediaPorts(),
+    media,
     () => scheduler?.requestSync(),
   );
   const notifications = createExpoNotificationPort();
@@ -67,6 +73,13 @@ function createAppServices(db: ClosableSqlDatabase) {
     reminderContent,
     i18n: createI18n(),
     catalog,
+    backup: new BackupService({
+      records: new SqliteBackupRepository(db),
+      media,
+      ...createDeviceBackupPorts(),
+      appVersion: Constants.expoConfig?.version ?? '',
+      now: () => new Date(),
+    }),
     scheduler: reminderScheduler,
     reminders: {
       notifications,
@@ -90,6 +103,8 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       services.reminderContent.load(),
       // Plaintext left by an interrupted photo intake is removed at every start (SDD §9).
       services.catalog.photos.purgeTemporary(),
+      // Encrypted backups the user has already saved or shared, or left unfinished.
+      services.backup.purgeTemporary(),
     ]).finally(() => current && setSettingsLoaded(true));
     return () => {
       current = false;
@@ -105,9 +120,11 @@ function App({ db }: { db: ClosableSqlDatabase }) {
           <CatalogServicesProvider services={services.catalog}>
             <ReminderServicesProvider services={services.reminders}>
               <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
-              <NavigationTheme>
-                <RootStack />
-              </NavigationTheme>
+              <BackupServiceProvider service={services.backup}>
+                <NavigationTheme>
+                  <RootStack />
+                </NavigationTheme>
+              </BackupServiceProvider>
             </ReminderServicesProvider>
           </CatalogServicesProvider>
         </CurrencySettingProvider>
@@ -138,6 +155,7 @@ function RootStack() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="capture" options={{ presentation: 'modal', title: t('capture.title') }} />
       <Stack.Screen name="catalog/index" options={{ title: t('catalog.title') }} />
+      <Stack.Screen name="backup" options={{ title: t('backup.title') }} />
       <Stack.Screen name="inbox" options={{ title: t('inbox.title') }} />
     </Stack>
   );
