@@ -386,7 +386,9 @@ export const tr: PartialTranslationResource = {
     recovery: {
       title: 'Kayıtlı verileriniz bu cihazda açılamıyor',
       body: 'Memento kayıtlı veriler buldu, ancak bunları okumak için gereken anahtar bu cihazda yok. Bu durum bir telefon yedeğini geri yükledikten veya yeni bir telefona geçtikten sonra oluşabilir. Okunamayan veriler silinmedi, saklandı.',
-      restoreNote: 'Memento yedeğinden geri yükleme sonraki bir sürümde kullanılabilecek.',
+      restoreNote:
+        'Bir Memento yedek dosyanız ve parolası varsa şimdi geri yükleyebilirsiniz. Memento boş olarak açılır ve dosyayı sorar.',
+      restore: 'Yedekten geri yükle',
       startFresh: 'Sıfırdan başla',
       confirmTitle: 'Sıfırdan başlansın mı?',
       confirmBody:
@@ -458,6 +460,47 @@ export const tr: PartialTranslationResource = {
     saveFailed: 'Yedek oraya kaydedilemedi. Başka bir klasör deneyin.',
     shareFailed: 'Paylaşım açılamadı. Tekrar deneyin ya da yedeği bir klasöre kaydedin.',
   },
+  restore: {
+    title: 'Yedeği geri yükle',
+    intro:
+      'Bir Memento yedek dosyası seçin. Yedeğin oluşturulduğu parola gerekir. Hiçbir şey değişmeden önce yedekte ne olduğunu görebilirsiniz.',
+    replaces:
+      "Geri yükleme, bu telefondaki Memento'da bulunan her şeyin yerine geçer. Şu an burada olanları korumak için önce yedekleyin.",
+    choose: 'Yedek dosyası seç',
+    chooseAnother: 'Başka bir dosya seç',
+    passwordIntro: 'Bu yedeğin oluşturulduğu parolayı girin.',
+    password: 'Yedek parolası',
+    check: 'Yedeği aç',
+    keepOpen: "Memento'yu açık tutun. Bu ekrandan çıkmak geri yüklemeyi durdurur.",
+    progress: {
+      opening: 'Yedek açılıyor',
+      checking: 'Fotoğraf kontrol ediliyor: {{done, number}} / {{total, number}}',
+      photos: 'Fotoğraf geri yükleniyor: {{done, number}} / {{total, number}}',
+    },
+    problem: {
+      'not-a-backup': 'Bu dosya bir Memento yedeği değil ya da eksik. Hiçbir şey değişmedi.',
+      unsupported:
+        "Memento'nun bu sürümü bu yedeği okuyamıyor. Memento'yu güncelleyip tekrar deneyin. Hiçbir şey değişmedi.",
+      'wrong-passphrase-or-damaged':
+        'Yedek açılmadı. Parolayı kontrol edin. Parola doğruysa dosya hasarlıdır. Hiçbir şey değişmedi.',
+      damaged:
+        'Bu yedek hasarlı ve geri yüklenemiyor. Başka bir kopyasını deneyin. Hiçbir şey değişmedi.',
+    },
+    pickFailed: 'Dosya açılamadı. Tekrar deneyin ya da dosyayı önce bu telefona kopyalayın.',
+    checkFailed: 'Yedek kontrol edilemedi. Hiçbir şey değişmedi. Tekrar deneyin.',
+    reviewTitle: 'Bu yedek geri yüklenebilir',
+    createdAt: 'Oluşturulma: {{date}}, {{time}}',
+    apply: 'Bu yedeği geri yükle',
+    confirmTitle: 'Bu telefondaki her şey değiştirilsin mi?',
+    confirmBody:
+      "Şu an Memento'da olan tüm koleksiyonlar, kayıtlar, hatırlatıcılar ve fotoğraflar silinir ve yerlerine bu yedek gelir. Bu işlem geri alınamaz.",
+    confirm: 'Her şeyi değiştir',
+    failed:
+      'Yedek geri yüklenemedi. Verileriniz değişmedi. Telefonda boş alan olduğunu kontrol edip tekrar deneyin.',
+    doneTitle: 'Yedeğiniz geri yüklendi',
+    doneBody: 'Yedekteki her şey yeniden bu telefonda.',
+    continue: "Memento'yu aç",
+  },
   settings: {
     appearance: {
       label: 'Görünüm',
@@ -487,6 +530,10 @@ export const tr: PartialTranslationResource = {
     backup: {
       open: 'Her şeyi yedekle',
       hint: 'Tüm kayıtlarınızı ve fotoğraflarınızı içeren tek bir şifreli dosya.',
+    },
+    restore: {
+      open: 'Yedeği geri yükle',
+      hint: 'Bu telefondaki her şeyin yerine bir yedek dosyasını koyar.',
     },
     data: {
       label: 'Verileriniz',

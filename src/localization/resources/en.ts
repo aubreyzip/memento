@@ -378,7 +378,9 @@ export const en = {
     recovery: {
       title: "Your saved data can't be opened on this device",
       body: 'Memento found saved data, but the key needed to read it is not on this device. This can happen after restoring a phone backup or moving to a new phone. The unreadable data has been kept, not deleted.',
-      restoreNote: 'Restoring from a Memento backup will be available in a later version.',
+      restoreNote:
+        'If you have a Memento backup file and its password, you can restore it now. Memento opens empty and asks for the file.',
+      restore: 'Restore from a backup',
       startFresh: 'Start fresh',
       confirmTitle: 'Start fresh?',
       confirmBody:
@@ -450,6 +452,48 @@ export const en = {
     saveFailed: 'The backup could not be saved there. Try another folder.',
     shareFailed: 'Sharing did not open. Try again, or save the backup to a folder.',
   },
+  restore: {
+    title: 'Restore a backup',
+    intro:
+      'Choose a Memento backup file. You will need the password it was made with. You can look at what is in the backup before anything changes.',
+    replaces:
+      'Restoring replaces everything in Memento on this phone. To keep what is here now, back it up first.',
+    choose: 'Choose a backup file',
+    chooseAnother: 'Choose another file',
+    passwordIntro: 'Enter the password this backup was made with.',
+    password: 'Backup password',
+    check: 'Open backup',
+    keepOpen: 'Keep Memento open. Leaving this screen stops the restore.',
+    progress: {
+      opening: 'Opening the backup',
+      checking: 'Checking photo {{done, number}} of {{total, number}}',
+      photos: 'Restoring photo {{done, number}} of {{total, number}}',
+    },
+    problem: {
+      'not-a-backup':
+        'This file is not a Memento backup, or it is incomplete. Nothing was changed.',
+      unsupported:
+        'This version of Memento cannot read this backup. Update Memento, then try again. Nothing was changed.',
+      'wrong-passphrase-or-damaged':
+        'The backup did not open. Check the password. If it is right, the file is damaged. Nothing was changed.',
+      damaged:
+        'This backup is damaged and cannot be restored. Try another copy of it. Nothing was changed.',
+    },
+    pickFailed: 'The file could not be opened. Try again, or copy it to this phone first.',
+    checkFailed: 'The backup could not be checked. Nothing was changed. Try again.',
+    reviewTitle: 'This backup can be restored',
+    createdAt: 'Made on {{date}} at {{time}}',
+    apply: 'Restore this backup',
+    confirmTitle: 'Replace everything on this phone?',
+    confirmBody:
+      'All collections, entries, reminders, and photos now in Memento are deleted and replaced by this backup. This cannot be undone.',
+    confirm: 'Replace everything',
+    failed:
+      'The backup could not be restored. Your data was not changed. Check that the phone has free space, then try again.',
+    doneTitle: 'Your backup is restored',
+    doneBody: 'Everything from the backup is on this phone again.',
+    continue: 'Open Memento',
+  },
   settings: {
     appearance: {
       label: 'Appearance',
@@ -479,6 +523,10 @@ export const en = {
     backup: {
       open: 'Back up everything',
       hint: 'One encrypted file with all your entries and photos.',
+    },
+    restore: {
+      open: 'Restore a backup',
+      hint: 'Replaces everything on this phone with a backup file.',
     },
     data: {
       label: 'Your data',

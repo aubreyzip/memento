@@ -42,7 +42,15 @@ function Emblem({ icon }: { icon: IconName }) {
   );
 }
 
-function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+function StartupButton({
+  label,
+  onPress,
+  secondary = false,
+}: {
+  label: string;
+  onPress: () => void;
+  secondary?: boolean;
+}) {
   const c = useThemeColors();
   return (
     <Pressable
@@ -50,10 +58,12 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: c.primary },
+        { borderColor: c.primary, backgroundColor: secondary ? c.background : c.primary },
         pressed && styles.pressed,
       ]}>
-      <Text style={[styles.buttonLabel, { color: c.onPrimary }]}>{label}</Text>
+      <Text style={[styles.buttonLabel, { color: secondary ? c.primary : c.onPrimary }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -71,7 +81,13 @@ export function StartupLoadingScreen() {
 }
 
 /** O-019 recovery screen. The unreadable database has already been quarantined, not deleted. */
-export function RecoveryScreen({ onStartFresh }: { onStartFresh: () => void }) {
+export function RecoveryScreen({
+  onRestore,
+  onStartFresh,
+}: {
+  onRestore: () => void;
+  onStartFresh: () => void;
+}) {
   const c = useThemeColors();
   const { t } = useTranslation();
 
@@ -88,11 +104,15 @@ export function RecoveryScreen({ onStartFresh }: { onStartFresh: () => void }) {
         {t('startup.recovery.title')}
       </Text>
       <Text style={[typography.body, { color: c.textPrimary }]}>{t('startup.recovery.body')}</Text>
-      {/* Restore (UC-15) is built in Phase 5; until then only "Start fresh" is offered. */}
       <Text style={[typography.bodySmall, { color: c.textSecondary }]}>
         {t('startup.recovery.restoreNote')}
       </Text>
-      <PrimaryButton label={t('startup.recovery.startFresh')} onPress={confirmStartFresh} />
+      <StartupButton label={t('startup.recovery.restore')} onPress={onRestore} />
+      <StartupButton
+        secondary
+        label={t('startup.recovery.startFresh')}
+        onPress={confirmStartFresh}
+      />
     </ScreenFrame>
   );
 }
@@ -116,7 +136,7 @@ export function StartupErrorScreen({
         {t('startup.error.title')}
       </Text>
       <Text style={[typography.body, { color: c.textPrimary }]}>{t(message)}</Text>
-      <PrimaryButton label={t('startup.error.retry')} onPress={onRetry} />
+      <StartupButton label={t('startup.error.retry')} onPress={onRetry} />
     </ScreenFrame>
   );
 }
@@ -145,6 +165,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

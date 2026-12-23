@@ -10,9 +10,8 @@
     "android": {
       "package": "com.aubreyzip.memento",
       "adaptiveIcon": {
-        "backgroundColor": "#FFF9EC",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -55,7 +54,11 @@
         {
           "backgroundColor": "#FFF9EC",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160,
+          "dark": {
+            "backgroundColor": "#1F1218",
+            "image": "./assets/images/splash-icon-dark.png"
+          }
         }
       ],
       [
@@ -90,7 +93,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/android-icon-monochrome.png",
+          "icon": "./assets/images/notification-icon.png",
           "color": "#5D2A42"
         }
       ],

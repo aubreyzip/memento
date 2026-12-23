@@ -1,3 +1,4 @@
+import { getDocumentAsync } from 'expo-document-picker';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 
@@ -6,6 +7,9 @@ import type { BackupFiles } from '@/features/backup/ports';
 
 /** In the cache, which Android backup never includes and the system may clear when space is low. */
 const FOLDER = 'backups';
+/** Where the document picker leaves its copy. */
+const PICKER_FOLDER = 'DocumentPicker';
+const PICKED_FILE = 'Picked.memento';
 const COPY_CHUNK_BYTES = 1024 * 1024;
 
 const folder = () => new Directory(Paths.cache, FOLDER);
@@ -51,8 +55,9 @@ export const expoBackupFiles: BackupFiles = {
   },
 
   async purge() {
-    const dir = folder();
-    if (dir.exists) dir.delete();
+    for (const dir of [folder(), new Directory(Paths.cache, PICKER_FOLDER)]) {
+      if (dir.exists) dir.delete();
+    }
   },
 
   share: (name) => shareAsync(backupFile(name).uri, { mimeType: BACKUP_FILE.mimeType }),
@@ -91,5 +96,22 @@ export const expoBackupFiles: BackupFiles = {
       throw error;
     }
     return true;
+  },
+
+  async pick() {
+    // Any type: Android does not know the `.memento` extension, so a filter would hide backups.
+    const result = await getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+    if (result.canceled) return null;
+    const [asset] = result.assets;
+    folder().create({ intermediates: true, idempotent: true });
+    const target = backupFile(PICKED_FILE);
+    if (target.exists) target.delete();
+    await new File(asset.uri).move(target);
+    return { fileName: PICKED_FILE, displayName: asset.name };
+  },
+
+  async remove(name) {
+    const file = backupFile(name);
+    if (file.exists) file.delete();
   },
 };

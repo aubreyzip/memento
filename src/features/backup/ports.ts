@@ -43,9 +43,18 @@ export interface BackupSource {
 
 type Closable = { close(): void };
 
+/** A backup the user chose, copied into the temporary folder. */
+export type PickedBackup = {
+  /** Generated name of the copy. */
+  fileName: string;
+  /** The name the user knows; shown, never used as a path. */
+  displayName: string;
+};
+
 /**
  * Finished backups wait in one app-private temporary folder until the user has put them
- * somewhere. They are always encrypted; no plaintext is written (SDD §9).
+ * somewhere, and backups to restore are copied there first. They are always encrypted; no
+ * plaintext is written (SDD §9).
  */
 export interface BackupFiles {
   create(name: string): BackupSink & Closable;
@@ -56,4 +65,8 @@ export interface BackupFiles {
   share(name: string): Promise<void>;
   /** Copies the file to a folder the user picks; false when they cancel. */
   saveToFolder(name: string): Promise<boolean>;
+  /** Lets the user choose one file and copies it here; null when they cancel. */
+  pick(): Promise<PickedBackup | null>;
+  /** Deletes one file from the temporary folder if it exists. */
+  remove(name: string): Promise<void>;
 }

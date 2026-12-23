@@ -4,6 +4,9 @@ import type { ClosableSqlDatabase, SqlValue } from './sql-database';
 
 export const DATABASE_NAME = 'memento.db';
 
+/** SQLite's name for a database that is never written to storage (staging of a restore). */
+export const IN_MEMORY_DATABASE = ':memory:';
+
 /** Adapts an expo-sqlite connection to SqlDatabase. Exported for unit tests of the mapping. */
 export function wrapExpoDatabase(db: SQLiteDatabase): ClosableSqlDatabase {
   return {

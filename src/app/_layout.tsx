@@ -1,5 +1,12 @@
 import Constants from 'expo-constants';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider,
+  useRootNavigationState,
+} from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -9,6 +16,9 @@ import { AppearanceProvider, useAppearance } from '@/design-system/appearance-pr
 import { useThemeColors } from '@/design-system/use-theme-colors';
 import { BackupService } from '@/features/backup/backup-service';
 import { BackupServiceProvider } from '@/features/backup/backup-services';
+import { RestoredScreen } from '@/features/backup/restore-screen';
+import { RestoreService, type BackupSummary } from '@/features/backup/restore-service';
+import { RestoreServicesProvider } from '@/features/backup/restore-services';
 import {
   CatalogServicesProvider,
   createCatalogServices,
@@ -28,8 +38,9 @@ import { StartupLoadingScreen } from '@/features/startup/startup-screens';
 import { createI18n } from '@/localization/i18n';
 import { LocalizationProvider, useTranslation } from '@/localization/localization-provider';
 import { SqliteBackupRepository } from '@/repositories/backup-repository';
+import { SqliteRestoreRepository } from '@/repositories/restore-repository';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
-import { createDeviceBackupPorts } from '@/services/backup/device-backup';
+import { createDeviceBackupPorts, openStagingDatabase } from '@/services/backup/device-backup';
 import { randomUUID } from '@/services/ids/random-uuid';
 import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
@@ -45,16 +56,42 @@ const RUN_DEVICE_CHECKS = __DEV__ && process.env.EXPO_PUBLIC_DEVICE_CHECKS === '
 export default function RootLayout() {
   if (RUN_DEVICE_CHECKS) return <DeviceChecksScreen createEnv={createDeviceCheckEnv} />;
   // Startup and recovery screens render outside the settings providers (O-044).
-  return <DatabaseGate start={startDatabase}>{(db) => <App db={db} />}</DatabaseGate>;
+  return (
+    <DatabaseGate start={startDatabase}>
+      {(db, { restoring }) => <AppSession db={db} restoring={restoring} />}
+    </DatabaseGate>
+  );
+}
+
+/**
+ * Runs the app on the open database, and starts it again after a restore: with new services and
+ * screens, so nothing keeps showing or saving data that was replaced.
+ */
+function AppSession({ db, restoring }: { db: ClosableSqlDatabase; restoring: boolean }) {
+  const [session, setSession] = useState<{ id: number; restored: BackupSummary | null }>({
+    id: 0,
+    restored: null,
+  });
+  return (
+    <App
+      key={session.id}
+      db={db}
+      restored={session.restored}
+      openRestore={restoring && session.id === 0}
+      onRestored={(restored) => setSession(({ id }) => ({ id: id + 1, restored }))}
+    />
+  );
 }
 
 function createAppServices(db: ClosableSqlDatabase) {
+  const now = () => new Date().toISOString();
+  const backupPorts = createDeviceBackupPorts();
   const settings = new SqliteSettingsRepository(db);
   const media = createDeviceMediaPorts();
   let scheduler: ReminderScheduler | undefined;
   const catalog = createCatalogServices(
     db,
-    { now: () => new Date().toISOString(), newId: randomUUID, timeZone: deviceTimeZone },
+    { now, newId: randomUUID, timeZone: deviceTimeZone },
     media,
     () => scheduler?.requestSync(),
   );
@@ -76,9 +113,17 @@ function createAppServices(db: ClosableSqlDatabase) {
     backup: new BackupService({
       records: new SqliteBackupRepository(db),
       media,
-      ...createDeviceBackupPorts(),
+      ...backupPorts,
       appVersion: Constants.expoConfig?.version ?? '',
       now: () => new Date(),
+    }),
+    restore: new RestoreService({
+      live: new SqliteRestoreRepository(db, now),
+      openStaging: openStagingDatabase,
+      media,
+      ...backupPorts,
+      newId: randomUUID,
+      now,
     }),
     scheduler: reminderScheduler,
     reminders: {
@@ -89,9 +134,22 @@ function createAppServices(db: ClosableSqlDatabase) {
   };
 }
 
-function App({ db }: { db: ClosableSqlDatabase }) {
+function App({
+  db,
+  restored,
+  openRestore,
+  onRestored,
+}: {
+  db: ClosableSqlDatabase;
+  /** The restore this session follows, until the user continues. */
+  restored: BackupSummary | null;
+  /** Start with the restore screen (chosen on the recovery screen). */
+  openRestore: boolean;
+  onRestored: (summary: BackupSummary) => void;
+}) {
   const [services] = useState(() => createAppServices(db));
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [announced, setAnnounced] = useState(restored);
 
   useEffect(() => {
     let current = true;
@@ -105,6 +163,8 @@ function App({ db }: { db: ClosableSqlDatabase }) {
       services.catalog.photos.purgeTemporary(),
       // Encrypted backups the user has already saved or shared, or left unfinished.
       services.backup.purgeTemporary(),
+      // Photo files of a restore that was interrupted.
+      services.restore.cleanUp(),
     ]).finally(() => current && setSettingsLoaded(true));
     return () => {
       current = false;
@@ -121,9 +181,15 @@ function App({ db }: { db: ClosableSqlDatabase }) {
             <ReminderServicesProvider services={services.reminders}>
               <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
               <BackupServiceProvider service={services.backup}>
-                <NavigationTheme>
-                  <RootStack />
-                </NavigationTheme>
+                <RestoreServicesProvider services={{ service: services.restore, onRestored }}>
+                  <NavigationTheme>
+                    {announced ? (
+                      <RestoredScreen summary={announced} onContinue={() => setAnnounced(null)} />
+                    ) : (
+                      <RootStack initial={restored ? '/' : openRestore ? '/restore' : null} />
+                    )}
+                  </NavigationTheme>
+                </RestoreServicesProvider>
               </BackupServiceProvider>
             </ReminderServicesProvider>
           </CatalogServicesProvider>
@@ -138,11 +204,22 @@ function App({ db }: { db: ClosableSqlDatabase }) {
  * Pushed screens share one calm header: the cream background without a shadow line, so the
  * header reads as part of the page.
  */
-function RootStack() {
+function RootStack({ initial }: { initial: '/' | '/restore' | null }) {
   const { t } = useTranslation();
   const c = useThemeColors();
   // A tapped reminder opens its entry (SDD §11, T-019).
   useOpenEntryFromNotification();
+  const ready = Boolean(useRootNavigationState()?.key);
+  useEffect(() => {
+    if (!ready || initial === null) return;
+    // On the next tick, once the first screens are mounted (see `useOpenEntryFromNotification`).
+    const timer = setTimeout(() => {
+      // The router remembers the screen the restore was started from; leave it.
+      if (initial === '/') router.dismissTo('/');
+      else router.push(initial);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [initial, ready]);
   return (
     <Stack
       screenOptions={{
@@ -156,6 +233,7 @@ function RootStack() {
       <Stack.Screen name="capture" options={{ presentation: 'modal', title: t('capture.title') }} />
       <Stack.Screen name="catalog/index" options={{ title: t('catalog.title') }} />
       <Stack.Screen name="backup" options={{ title: t('backup.title') }} />
+      <Stack.Screen name="restore" options={{ title: t('restore.title') }} />
       <Stack.Screen name="inbox" options={{ title: t('inbox.title') }} />
     </Stack>
   );

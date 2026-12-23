@@ -194,6 +194,7 @@ function parseManifest(value: unknown, start: number, end: number): BackupManife
   if (
     typeof value.appVersion !== 'string' ||
     typeof value.createdAt !== 'string' ||
+    Number.isNaN(Date.parse(value.createdAt)) ||
     !isCount(value.schemaVersion) ||
     !Object.values(value.counts).every(isCount)
   ) {
@@ -220,6 +221,11 @@ function parseManifest(value: unknown, start: number, end: number): BackupManife
   }
   if (next !== end) throw damaged();
   return value as BackupManifest;
+}
+
+/** Rejects with `BackupFormatError` when this is no backup, or one this app cannot read. */
+export async function checkBackupHeader(source: BackupSource): Promise<void> {
+  await readHeader(source);
 }
 
 /** Opens a backup with its password. Rejects with `BackupFormatError` when it cannot be read. */

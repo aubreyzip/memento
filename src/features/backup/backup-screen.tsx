@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { InlineMessage } from '@/components/feedback';
@@ -14,6 +14,7 @@ import { errorMessage } from '@/features/catalog/error-message';
 import type { Translate } from '@/localization/i18n';
 import { useTranslation } from '@/localization/localization-provider';
 
+import { BackupProgressView } from './backup-progress-view';
 import type { BackupProgress, CreatedBackup } from './backup-service';
 import { useBackupService } from './backup-services';
 
@@ -72,21 +73,7 @@ function CreateBackup({ onCreated }: { onCreated: (backup: CreatedBackup) => voi
   };
 
   if (progress) {
-    return (
-      <Screen>
-        <View style={styles.working}>
-          <ActivityIndicator size="large" color={c.primary} />
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[typography.rowTitle, styles.centered, { color: c.textPrimary }]}>
-            {progressText(progress, t)}
-          </Text>
-          <Text style={[typography.bodySmall, styles.centered, { color: c.textSecondary }]}>
-            {t('backup.keepOpen')}
-          </Text>
-        </View>
-      </Screen>
-    );
+    return <BackupProgressView text={progressText(progress, t)} hint={t('backup.keepOpen')} />;
   }
 
   const secret = shown ? 'shown' : 'hidden';
@@ -213,14 +200,6 @@ function BackupReady({ backup }: { backup: CreatedBackup }) {
 }
 
 const styles = StyleSheet.create({
-  working: {
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.xl,
-  },
-  centered: {
-    textAlign: 'center',
-  },
   summary: {
     gap: spacing.sm,
   },

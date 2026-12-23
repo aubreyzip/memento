@@ -18,8 +18,8 @@ import { LanguagePicker } from './language-picker';
 
 /**
  * Settings: appearance, language, default currency, reminder privacy (O-070), and a plain
- * statement of where the data lives (PRD §11). The backup opens from there; later slices
- * add restore and delete all data.
+ * statement of where the data lives (PRD §11). Backup and restore open from there; a later
+ * slice adds delete all data.
  */
 export function SettingsScreen() {
   const c = useThemeColors();
@@ -70,6 +70,12 @@ export function SettingsScreen() {
                 label={t('settings.backup.open')}
                 hint={t('settings.backup.hint')}
                 onPress={() => router.push('/backup')}
+              />
+              <ActionRow
+                icon="refresh-outline"
+                label={t('settings.restore.open')}
+                hint={t('settings.restore.hint')}
+                onPress={() => router.push('/restore')}
               />
             </Group>
           </Section>
