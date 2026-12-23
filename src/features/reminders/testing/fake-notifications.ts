@@ -15,6 +15,11 @@ export class FakeNotifications implements NotificationPort {
   /** Make `schedule` fail for these reminder IDs. */
   failFor = new Set<string>();
   readonly held = new Map<string, ScheduledNotification & { entryId: string }>();
+  /**
+   * The alarms behind `held`, by OS ID. Expo keeps its own list of scheduled notifications, so
+   * `held` can name a notification whose alarm is gone or inexact, and does not say so.
+   */
+  readonly alarms = new Map<string, 'exact' | 'inexact'>();
   private sequence = 0;
 
   async permission() {
@@ -56,11 +61,24 @@ export class FakeNotifications implements NotificationPort {
       title: request.title,
       body: request.body,
     });
+    this.alarms.set(id, this.exactAllowed ? 'exact' : 'inexact');
     return id;
   }
 
   async cancel(id: string) {
     this.held.delete(id);
+    this.alarms.delete(id);
+  }
+
+  /** Android drops every alarm of a force-stopped app; Expo's list stays. */
+  forceStop() {
+    this.alarms.clear();
+  }
+
+  /** Turning off "Alarms & reminders" stops the app and drops its exact alarms. */
+  revokeExactAlarms() {
+    this.exactAllowed = false;
+    for (const [id, kind] of this.alarms) if (kind === 'exact') this.alarms.delete(id);
   }
 
   async listScheduled(): Promise<ScheduledNotification[]> {
@@ -93,7 +111,9 @@ export class FakeNotifications implements NotificationPort {
   /** Delivers what is due at `now`: like the OS, delivered notifications are no longer held. */
   deliverDue(now: Date) {
     for (const [id, n] of this.held) {
-      if (n.fireAt !== null && Date.parse(n.fireAt) <= now.getTime()) this.held.delete(id);
+      if (n.fireAt === null || Date.parse(n.fireAt) > now.getTime()) continue;
+      // Without its alarm a notification is never delivered, and stays in the list.
+      if (this.alarms.delete(id)) this.held.delete(id);
     }
   }
 

@@ -24,7 +24,10 @@ export type ScheduledNotification = NotificationContent & {
 };
 
 export interface NotificationPort {
-  /** Whether the app may post notifications (Android 13+ asks at runtime). */
+  /**
+   * Whether the app may post notifications (Android 13+ asks at runtime). `undetermined` while
+   * the system prompt can still be shown, `denied` once only system settings can change it.
+   */
   permission(): Promise<NotificationPermission>;
   /** Asks for notification permission; resolves with the result. */
   requestPermission(): Promise<NotificationPermission>;

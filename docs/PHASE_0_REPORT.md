@@ -228,6 +228,38 @@ Device notes for Xiaomi (HyperOS/MIUI):
 - `adb install` fails with `INSTALL_FAILED_USER_RESTRICTED` until **USB debugging (Security settings)** is on and **Install via USB** is turned off and on again.
 - `adb uninstall` can take about 2 minutes to return.
 
+### 7.3 Second device session (23 December 2026)
+
+Same phone as §7.2 (Xiaomi 2209116AG, Android 13, HyperOS 1.0), plus an Android 16 (API 36) emulator started read-only. Built from `main` at `c295767` with the uncommitted fixes listed below, in a local build copy (O-050) that was deleted afterwards. Synthetic data only. The debug build ran the on-device suite; the reminder tests used release builds signed with the debug key, with the 19 extra permissions of O-072 blocked.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| G1, G2 | **Pass** | Suite, 29 of 29 checks, run twice, the second time after a reboot: SQLCipher 4.17.0, `user_version=6`. |
+| G3 | **Pass** | Suite as in §7.2. Real app on the phone: a missing key shows the recovery screen, readable in light and dark with the right status-bar style; database, WAL and SHM quarantined with identical MD5; "Start fresh" creates a new database and key and leaves the quarantined files unchanged. This closes the steps skipped in §7.2. |
+| G4 | **Pass** | Key round trip in the suite. The biometric and PIN changes passed on 29 Nov 2026 and were not repeated. |
+| G5 | **Partial** | Emulator, release build: `bmgr backupnow` reports "Backup is not allowed". In device-to-device test mode Android does ask Memento for data in spite of `allowBackup="false"`, and the transport reports that the package "doesn't have any backup data", so the exclusion rules work. Not repeated on the phone. A real transfer to a second phone is still to be done. |
+| G7 | **Partial: finding O-072** | The release manifest built from the repository has 19 permissions nobody planned, from libraries that `expo-notifications` brings in (Firebase Messaging, ShortcutBadger, Install Referrer), and Firebase components. With the 19 blocked, a release build requests only `INTERNET`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM` and the app's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, and reminders still arrive. |
+| G8 | **Pass** | Suite; the 5 MB round trip takes 96 ms. |
+| G9 | **Pass**, with cases not tested on the phone | Suite: 50 notifications scheduled, read back and cancelled; exact alarm with `window=0`; delivered 0.4 s after its time. Emulator (exact alarms are denied by default there): first save asks for notifications, then exact alarms; allowing, denying and revoking both; force stop; app update. Reminders arrived with the app on screen, in the background and closed, and tapping opened the entry. Phone: arrived within 0.5 s with the app in the background and closed (Autostart left at its default), and tapping the closed-app one opened its entry. **Not tested on the phone** (skipped by the product owner): app on screen, phone locked, and a reminder set before a restart. Xiaomi's Autostart setting could affect the last one. |
+| G10 | Not run | Phase 5 gate. |
+
+Hands-on pass: the product owner reported "all looks fine" on 23 Dec 2026. The individual steps (offline use, photos, search, Home, Turkish) were not reported one by one.
+
+**App bugs found and fixed in this session** (all with tests, except that the time-zone fault itself only shows on Android):
+- Reminders were lost after a force stop or after exact alarms were turned off, and stayed inexact after they were allowed.
+- On Android 13 and newer the app never asked for notification permission, because Expo reports "denied" before the first request.
+- Times in the reminder and entry forms showed an hour early in Turkey. The same fault would show winter dates before 2016 a day early.
+- A due reminder that Android had not delivered yet was cancelled when the app was opened, and still shown as "Sent".
+
+**Open observations, not fixed:**
+- After a force stop nothing arrives until Memento is opened. Reminders missed meanwhile are not delivered, but show as "Sent" (O-071 derives it from the time).
+- Editing the title, language or "Hide reminder content" in the short time a reminder is due but not delivered still cancels it.
+- Each tapped notification opens another copy of the entry, so Back must be pressed several times.
+- Android 16 groups two or more unread reminders; tapping the collapsed group opens Home and clears them.
+- On an empty Home screen, Quick Add covers part of "Create a collection".
+- A new reminder starts on tomorrow's date, and picking a time does not change the day, so a reminder meant for today is easily set for tomorrow.
+- The app icon and splash screen are still Expo's defaults (Phase 6, O-003).
+
 ## 8. Remaining open decisions
 
 > **Update (8 November 2026, later):** O-009 (Expo SDK 58, Node 24, Android 7.0 / iOS 16.4) and O-034 (language selection) have since been confirmed; see `DECISIONS.md`. The text below is the record at Phase 0 closure.

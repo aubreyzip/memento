@@ -1,13 +1,19 @@
 import type { TemplateKey } from '@/domain/catalog';
-import { localDate } from '@/domain/dates';
 import { currencyDigits } from '@/domain/money';
 import type { SupportedLanguage } from '@/domain/settings';
 import type { TranslationKey } from '@/localization/i18n';
 
 /** Display formatting in the UI language. Values are stored language-independently. */
 
+/**
+ * A calendar date (`YYYY-MM-DD`). Built and formatted in UTC: on Android, `Date` applies today's
+ * UTC offset to every year while `Intl` uses the offset of that year, so a local `Date` for a
+ * winter day in Turkey before 2016 would show as the day before.
+ */
 export const formatDate = (date: string, language: SupportedLanguage) =>
-  new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(localDate(date));
+  new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
 
 /** A UTC instant as a short local day, e.g. "Nov 29" (with the year when it is not this year). */
 export function formatDay(instant: string, language: SupportedLanguage, now = new Date()) {
@@ -24,11 +30,10 @@ export function formatDay(instant: string, language: SupportedLanguage, now = ne
 export const formatTime = (instant: string, language: SupportedLanguage) =>
   new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(new Date(instant));
 
-/** A local `HH:MM` time on an arbitrary day, for form buttons. */
+/** A local `HH:MM` time on an arbitrary day, for form buttons. In UTC, as for `formatDate`. */
 export function formatLocalTime(time: string, language: SupportedLanguage) {
-  const [hours, minutes] = time.split(':').map(Number);
-  return new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(
-    new Date(2000, 0, 1, hours, minutes),
+  return new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: 'UTC' }).format(
+    new Date(`2000-01-01T${time}:00Z`),
   );
 }
 

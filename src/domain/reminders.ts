@@ -205,6 +205,21 @@ export type DueReminder<T extends { reminder: Reminder; schedule: ReminderSchedu
 };
 
 /**
+ * The reminders whose time has passed, with the last time they were due. The OS may still have to
+ * deliver these: without exact alarms, Android can be late (O-069).
+ */
+export function selectPassed<T extends { reminder: Reminder; schedule: ReminderSchedule }>(
+  items: readonly T[],
+  now: Date,
+): DueReminder<T>[] {
+  return items.flatMap((item) => {
+    const { timing, createdAt } = item.reminder;
+    const fireAt = lastFiredAt(timing, item.schedule, now, createdAt);
+    return fireAt === null ? [] : [{ ...item, fireAt }];
+  });
+}
+
+/**
  * The reminders to schedule with the OS: those that fire after `now`, nearest first, at most
  * `REMINDERS.scheduleCap`. Reconciliation tops up the rest as these fire.
  */

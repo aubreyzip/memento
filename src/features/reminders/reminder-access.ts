@@ -3,8 +3,8 @@ import type { NotificationPort } from './ports';
 /**
  * Asks for what reminders need, the first time the user saves one (O-069): notification
  * permission, then, once granted, exact alarms after `explainExactAlarms` says why and the user
- * agrees. Asks nothing once notification permission was asked before; the Reminders section
- * then shows what is missing instead. Never throws: the reminder is already saved.
+ * agrees. Asks nothing once notifications are allowed or Android no longer shows its prompt; the
+ * Reminders section then shows what is missing instead. Never throws: the reminder is already saved.
  */
 export async function askForReminderAccess(
   notifications: NotificationPort,

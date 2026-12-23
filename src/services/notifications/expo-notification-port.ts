@@ -40,7 +40,11 @@ export function createExpoNotificationPort(): NotificationPort {
 
   return {
     async permission() {
-      return toPermission((await Notifications.getPermissionsAsync()).status);
+      const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+      // Android 13+ keeps notifications off until the user allows them, and Expo reports that as
+      // denied even before the first request. While Android still shows its prompt, it is
+      // undecided. Before Android 13 there is no prompt, and `canAskAgain` is false when off.
+      return status === 'denied' && canAskAgain ? 'undetermined' : toPermission(status);
     },
     async requestPermission() {
       return toPermission((await Notifications.requestPermissionsAsync()).status);

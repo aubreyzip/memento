@@ -371,6 +371,8 @@ A failed import must leave the existing live database and attachments usable.
 - Schedule notifications through the OS only after persistence succeeds.
 - Keep the native notification identifier in the reminder record when available.
 - Reconcile scheduled notifications with enabled reminder rows on startup and after timezone/date edits.
+- `expo-notifications` lists what it was asked to schedule, not the alarms Android still holds. Android drops alarms when the app is force-stopped or loses exact-alarm access, and an alarm set without that access stays inexact. The first reconciliation of each app start, and the first after exact-alarm access changes, therefore cancels and schedules every notification again.
+- A notification that is still listed after its time is due but not delivered yet (without exact alarms Android may be late). Reconciliation leaves it alone while its reminder, time, and text are unchanged, because a passed time cannot be scheduled again.
 - If permission is denied, preserve the in-app reminder and show that notifications are disabled.
 - Tapping a notification should deep-link to an entry; if the entry was deleted/archived, show a safe fallback.
 - No remote push service is needed or allowed in V1.

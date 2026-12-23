@@ -46,6 +46,7 @@ describe('reconcile (FR-083)', () => {
   it('keeps exact matches, replaces changed ones, and cancels the rest', () => {
     const plan = reconcile(
       [want('r1', A), want('r2', B), want('r3', A, 'New title'), want('r4', A)],
+      [],
       [
         held('n1', 'r1', '2027-01-01T09:00:00Z'),
         held('n2', 'r2', A),
@@ -94,8 +95,17 @@ describe('ReminderScheduler (FR-081 to FR-084, SDD §11)', () => {
   let changes: number;
   let collection: string;
   let birthday: string;
+  /** The scheduler's clock; starts at `NOW`. */
+  let now: Date;
 
   const media = {} as MediaPorts;
+  /** A scheduler as each app start creates it. */
+  const startApp = () =>
+    new ReminderScheduler({
+      reminders: services.reminders,
+      notifications: os,
+      now: () => now,
+    });
   const ready = async () => {
     scheduler.setText({ preference: 'shown', t: en });
     await scheduler.sync();
@@ -103,8 +113,8 @@ describe('ReminderScheduler (FR-081 to FR-084, SDD §11)', () => {
 
   beforeEach(async () => {
     db = openNodeSqlDatabase();
-    const now = () => new Date().toISOString();
-    await initializeSchema(db, { now });
+    now = NOW;
+    await initializeSchema(db, { now: () => new Date().toISOString() });
     changes = 0;
     services = createCatalogServices(
       db,
@@ -113,11 +123,7 @@ describe('ReminderScheduler (FR-081 to FR-084, SDD §11)', () => {
       () => changes++,
     );
     os = new FakeNotifications();
-    scheduler = new ReminderScheduler({
-      reminders: services.reminders,
-      notifications: os,
-      now: () => NOW,
-    });
+    scheduler = startApp();
     collection = (
       await services.collections.create({ typeId: BUILT_IN_COLLECTION_TYPES[0].id, name: 'Ada' })
     ).id;
@@ -156,6 +162,123 @@ describe('ReminderScheduler (FR-081 to FR-084, SDD §11)', () => {
     const before = [...os.held.keys()];
     await scheduler.sync();
     expect([...os.held.keys()]).toEqual(before);
+  });
+
+  it('sets lost alarms again on the next app start after a force stop', async () => {
+    const reminder = await services.reminders.create(birthday, DAY_BEFORE);
+    await ready();
+    os.forceStop();
+
+    scheduler = startApp();
+    await ready();
+
+    expect(os.held.size).toBe(1);
+    const [id] = os.held.keys();
+    expect(os.alarms.get(id)).toBe('exact');
+    expect((await services.reminders.get(reminder.id))!.notificationId).toBe(id);
+  });
+
+  it('sets inexact alarms on the next app start after exact alarms are turned off', async () => {
+    await services.reminders.create(birthday, DAY_BEFORE);
+    await ready();
+    os.revokeExactAlarms();
+
+    scheduler = startApp();
+    await ready();
+
+    expect(os.held.size).toBe(1);
+    expect([...os.alarms.values()]).toEqual(['inexact']);
+  });
+
+  it('makes scheduled reminders exact once exact alarms are allowed (O-069)', async () => {
+    os.exactAllowed = false;
+    await services.reminders.create(birthday, DAY_BEFORE);
+    await ready();
+    expect([...os.alarms.values()]).toEqual(['inexact']);
+
+    await os.requestExactAlarms();
+    await scheduler.sync();
+
+    expect(os.held.size).toBe(1);
+    expect([...os.alarms.values()]).toEqual(['exact']);
+  });
+
+  describe('a due reminder Android has not delivered yet', () => {
+    const DUE = local('2026-12-14', '13:00');
+
+    /** Without exact alarms Android may deliver late: it is 13:01 and the alarm is still set. */
+    const waiting = async (timing: ReminderTiming = { kind: 'AT', atUtc: DUE }) => {
+      os.exactAllowed = false;
+      const { id } = await services.reminders.create(birthday, timing);
+      await ready();
+      const [osId] = os.held.keys();
+      now = new Date(local('2026-12-14', '13:01'));
+      return { id, osId };
+    };
+
+    it('stays set when the app is opened, and is cleared once delivered', async () => {
+      const { id, osId } = await waiting();
+
+      await scheduler.sync();
+      scheduler = startApp();
+      await ready();
+      expect([...os.alarms.keys()]).toEqual([osId]);
+      expect((await services.reminders.get(id))!.notificationId).toBe(osId);
+
+      os.deliverDue(now);
+      await scheduler.sync();
+      expect(os.held.size).toBe(0);
+      expect((await services.reminders.get(id))!.notificationId).toBeNull();
+    });
+
+    it('stays set when exact alarms are allowed meanwhile', async () => {
+      const { osId } = await waiting();
+      await os.requestExactAlarms();
+      await scheduler.sync();
+      expect([...os.alarms.keys()]).toEqual([osId]);
+    });
+
+    it('stays set next to the next occurrence of a repeating one', async () => {
+      await services.entries.update(birthday, { dateStart: '1990-12-14' });
+      const { id, osId } = await waiting({
+        kind: 'BEFORE_DATE',
+        daysBefore: 0,
+        localTime: '13:00',
+      });
+      await scheduler.sync();
+      await scheduler.sync();
+
+      expect(os.summary().map(([, fireAt]) => fireAt)).toEqual([DUE, local('2027-12-14', '13:00')]);
+      const next = [...os.held.keys()].find((held) => held !== osId);
+      expect((await services.reminders.get(id))!.notificationId).toBe(next);
+    });
+
+    it('is cancelled when its reminder is turned off, moved, or deleted', async () => {
+      const off = await waiting();
+      await services.reminders.setEnabled(off.id, false);
+      await scheduler.sync();
+      expect(os.held.size).toBe(0);
+
+      now = NOW;
+      const moved = await waiting();
+      await services.reminders.update(moved.id, at('2026-12-16', '10:00'));
+      await scheduler.sync();
+      expect(os.summary().map(([, fireAt]) => fireAt)).toEqual([local('2026-12-16', '10:00')]);
+      await services.reminders.delete(moved.id);
+
+      now = NOW;
+      const gone = await waiting();
+      await services.reminders.delete(gone.id);
+      await scheduler.sync();
+      expect(os.held.size).toBe(0);
+    });
+
+    it('is cancelled when its text must no longer be shown (O-070)', async () => {
+      await waiting();
+      scheduler.setText({ preference: 'hidden', t: en });
+      await scheduler.sync();
+      expect(os.held.size).toBe(0);
+    });
   });
 
   it('reschedules when the entry date, title, or language changes', async () => {

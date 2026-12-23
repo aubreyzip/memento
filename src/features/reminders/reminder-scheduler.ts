@@ -1,7 +1,7 @@
-import { selectDue } from '@/domain/reminders';
+import { selectDue, selectPassed, type DueReminder } from '@/domain/reminders';
 import type { ReminderContentPreference } from '@/domain/settings';
 import type { Translate } from '@/localization/i18n';
-import type { ReminderRepository } from '@/repositories/reminder-repository';
+import type { ReminderRepository, ReminderWithSchedule } from '@/repositories/reminder-repository';
 
 import { notificationContent } from './notification-content';
 import type { NotificationPort, NotificationRequest } from './ports';
@@ -26,6 +26,12 @@ export type ReminderText = { preference: ReminderContentPreference; t: Translate
  * notification belongs to which reminder. Without notification permission nothing is scheduled
  * and the reminders stay in the app (FR-082).
  *
+ * The OS module lists what it was asked to schedule, not the alarms Android still holds. Android
+ * drops them when the app is force-stopped or loses exact-alarm access (which also stops the
+ * app), and an alarm set without that access stays inexact. So the first sync of each app start,
+ * and the first after exact-alarm access changes, sets every alarm again. Only notifications that
+ * are due but not delivered yet are left alone: their time has passed, so they cannot be set again.
+ *
  * Sync after startup, on return to the foreground (time zone, permission, or language may have
  * changed), and after any change to reminders, entries, or collections.
  */
@@ -33,6 +39,8 @@ export class ReminderScheduler {
   private running: Promise<void> | null = null;
   private again = false;
   private text: ReminderText | null = null;
+  /** Exact-alarm access when every alarm was last set; null until this app start has done so. */
+  private alarmsSetWithExact: boolean | null = null;
 
   constructor(private readonly deps: ReminderSchedulerDeps) {}
 
@@ -82,12 +90,23 @@ export class ReminderScheduler {
     if (text === null) return;
     const { reminders, notifications } = this.deps;
     const held = await notifications.listScheduled();
-    const wanted = (await notifications.permission()) === 'granted' ? await this.wanted(text) : [];
-    const plan = reconcile(wanted, held);
+    const { wanted, passed } =
+      (await notifications.permission()) === 'granted'
+        ? await this.requests(text)
+        : { wanted: [], passed: [] };
+    const exact = await notifications.exactAlarmsAllowed();
+    const plan = reconcile(wanted, passed, held);
+    if (exact !== this.alarmsSetWithExact) {
+      // Set every alarm again, also those that match.
+      plan.cancel.push(...plan.keep.values());
+      plan.keep.clear();
+      plan.schedule = wanted;
+    }
 
     for (const id of plan.cancel) await quietly(() => notifications.cancel(id));
 
-    const scheduled = new Map(plan.keep);
+    // A repeating reminder can have one waiting and its next one scheduled; the next is recorded.
+    const scheduled = new Map([...plan.waiting, ...plan.keep]);
     if (plan.schedule.length > 0) {
       await notifications.prepareChannel(text.t('reminders.channelName'));
       for (const request of plan.schedule) {
@@ -96,6 +115,7 @@ export class ReminderScheduler {
         );
       }
     }
+    this.alarmsSetWithExact = exact;
 
     // Bookkeeping: which reminder holds which OS notification.
     const recorded = new Map(
@@ -110,14 +130,20 @@ export class ReminderScheduler {
     }
   }
 
-  private async wanted({ preference, t }: ReminderText): Promise<NotificationRequest[]> {
-    const due = selectDue(await this.deps.reminders.listSchedulable(), this.deps.now());
-    return due.map(({ reminder, entryTitle, fireAt }) => ({
-      reminderId: reminder.id,
-      entryId: reminder.entryId,
-      fireAt,
-      ...notificationContent(entryTitle, reminder.timing, preference, t),
-    }));
+  /** The notifications to hold for coming reminders, and those of reminders already due. */
+  private async requests({ preference, t }: ReminderText) {
+    const items = await this.deps.reminders.listSchedulable();
+    const now = this.deps.now();
+    const toRequest = (due: DueReminder<ReminderWithSchedule>): NotificationRequest => ({
+      reminderId: due.reminder.id,
+      entryId: due.reminder.entryId,
+      fireAt: due.fireAt,
+      ...notificationContent(due.entryTitle, due.reminder.timing, preference, t),
+    });
+    return {
+      wanted: selectDue(items, now).map(toRequest),
+      passed: selectPassed(items, now).map(toRequest),
+    };
   }
 }
 
