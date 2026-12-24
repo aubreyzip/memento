@@ -31,12 +31,17 @@ export type CurrencyPreference = string;
 export const REMINDER_CONTENT_PREFERENCES = ['shown', 'hidden'] as const;
 export type ReminderContentPreference = (typeof REMINDER_CONTENT_PREFERENCES)[number];
 
+/** Whether the first-run introduction was read (FR-001). Belongs to this phone, not to backups. */
+export const INTRODUCTION_STATES = ['new', 'seen'] as const;
+export type IntroductionState = (typeof INTRODUCTION_STATES)[number];
+
 /** Typed map of every setting key to its value type. */
 export type SettingValues = {
   appearance: AppearancePreference;
   language: LanguagePreference;
   defaultCurrency: CurrencyPreference;
   reminderContent: ReminderContentPreference;
+  introduction: IntroductionState;
 };
 export type SettingKey = keyof SettingValues;
 
@@ -46,6 +51,7 @@ export const SETTING_DEFAULTS: SettingValues = {
   language: 'system',
   defaultCurrency: DEVICE_CURRENCY,
   reminderContent: 'shown',
+  introduction: 'new',
 };
 
 function isOneOf<T extends string>(options: readonly T[]) {
@@ -57,6 +63,7 @@ export const isAppearancePreference = isOneOf(APPEARANCE_PREFERENCES);
 export const isLanguagePreference = isOneOf(LANGUAGE_PREFERENCES);
 export const isSupportedLanguage = isOneOf(SUPPORTED_LANGUAGES);
 export const isReminderContentPreference = isOneOf(REMINDER_CONTENT_PREFERENCES);
+export const isIntroductionState = isOneOf(INTRODUCTION_STATES);
 export const isCurrencyPreference = (value: unknown): value is CurrencyPreference =>
   typeof value === 'string' && (value === DEVICE_CURRENCY || /^[A-Z]{3}$/.test(value));
 
@@ -68,4 +75,5 @@ export const SETTING_VALIDATORS: {
   language: isLanguagePreference,
   defaultCurrency: isCurrencyPreference,
   reminderContent: isReminderContentPreference,
+  introduction: isIntroductionState,
 };

@@ -6,6 +6,8 @@ import {
   createExpoDatabaseFiles,
   databaseDirectoryFile,
   databaseDirectoryUri,
+  deleteDatabaseFiles,
+  hasQuarantinedFiles,
 } from '@/services/files/expo-database-files';
 import { createDeviceBackupPorts } from '@/services/backup/device-backup';
 import { expoAesGcm } from '@/services/media/expo-aes-gcm';
@@ -35,6 +37,8 @@ export function createDeviceCheckEnv(): DeviceCheckEnv {
     async replaceFile(from, to) {
       await databaseDirectoryFile(from).copy(databaseDirectoryFile(to), { overwrite: true });
     },
+    deleteDatabaseFiles: () => deleteDatabaseFiles(CHECK_DATABASE_NAME),
+    hasQuarantinedFiles: () => hasQuarantinedFiles(CHECK_DATABASE_NAME),
     async removeCheckFiles() {
       const dir = new Directory(databaseDirectoryUri());
       if (!dir.exists) return;

@@ -23,7 +23,11 @@ export function DatabaseGate({
   children,
 }: {
   start: () => Promise<DatabaseStartResult>;
-  children: (db: ClosableSqlDatabase, start: { restoring: boolean }) => ReactNode;
+  children: (
+    db: ClosableSqlDatabase,
+    /** `restart` runs startup again; the caller has closed `db`. */
+    start: { restoring: boolean; restart: () => void },
+  ) => ReactNode;
 }) {
   const [state, setState] = useState<GateState>({
     attempt: 0,
@@ -44,6 +48,9 @@ export function DatabaseGate({
   }, [start, state.attempt]);
 
   const retry = () => setState((s) => ({ ...s, attempt: s.attempt + 1, result: null }));
+  const restart = () => {
+    setState((s) => ({ attempt: s.attempt + 1, result: null, restoring: false }));
+  };
   const restore = () => {
     setState((s) => ({ attempt: s.attempt + 1, result: null, restoring: true }));
   };
@@ -52,7 +59,7 @@ export function DatabaseGate({
   if (result === null) return <StartupLoadingScreen />;
   switch (result.status) {
     case 'ready':
-      return <>{children(result.db, { restoring: state.restoring })}</>;
+      return <>{children(result.db, { restoring: state.restoring, restart })}</>;
     case 'recovery':
       return <RecoveryScreen onRestore={restore} onStartFresh={retry} />;
     case 'error':

@@ -57,3 +57,10 @@ export const expoMediaStore: MediaStore = {
     }
   },
 };
+
+/** Deletes every photo, complete or not, and the temporary copies: only for O-033. */
+export async function deleteAllMedia(): Promise<void> {
+  const dir = mediaDirectory();
+  if (dir.exists) dir.delete();
+  await expoMediaStore.purgeTemporary();
+}

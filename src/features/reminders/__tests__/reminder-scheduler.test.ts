@@ -379,3 +379,34 @@ describe('ReminderScheduler (FR-081 to FR-084, SDD §11)', () => {
     expect(changes).toBe(5);
   });
 });
+
+describe('ReminderScheduler.stop (O-033)', () => {
+  it('waits for the running sync, then never syncs again', async () => {
+    const notifications = new FakeNotifications();
+    let release = () => {};
+    const listScheduled = jest
+      .spyOn(notifications, 'listScheduled')
+      .mockImplementation(() => new Promise((resolve) => (release = () => resolve([]))));
+    const scheduler = new ReminderScheduler({
+      reminders: {
+        listSchedulable: async () => [],
+        listWithNotification: async () => [],
+        setNotificationId: async () => {},
+      },
+      notifications,
+      now: () => NOW,
+    });
+    scheduler.setText({ preference: 'shown', t: en });
+    scheduler.requestSync();
+
+    let stopped = false;
+    const stopping = scheduler.stop().then(() => (stopped = true));
+    await Promise.resolve();
+    expect(stopped).toBe(false);
+    release();
+    await stopping;
+    scheduler.requestSync();
+    await scheduler.sync();
+    expect(listScheduled).toHaveBeenCalledTimes(1);
+  });
+});

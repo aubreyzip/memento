@@ -19,10 +19,8 @@ jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' 
 // The real layout runs the encrypted startup; tests use the fake device storage instead.
 let mockStorage: FakeEncryptedStorage;
 jest.mock('../../../database/bootstrap/start-database', () => {
-  const { openEncryptedDatabase } = jest.requireActual(
-    '../../../database/bootstrap/open-encrypted-database',
-  );
-  return { startDatabase: () => openEncryptedDatabase(mockStorage.dependencies()) };
+  const { startFakeDatabase } = jest.requireActual('../../../database/testing/start-fake-database');
+  return { startDatabase: () => startFakeDatabase(mockStorage) };
 });
 
 let mockPorts: ReturnType<typeof createFakeBackupPorts>;

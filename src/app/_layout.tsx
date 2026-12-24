@@ -8,7 +8,7 @@ import {
   useRootNavigationState,
 } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { startDatabase } from '@/database/bootstrap/start-database';
 import type { ClosableSqlDatabase } from '@/database/connection/sql-database';
@@ -23,8 +23,10 @@ import {
   CatalogServicesProvider,
   createCatalogServices,
 } from '@/features/catalog/catalog-services';
+import { DataDeletionProvider } from '@/features/data-deletion/data-deletion-services';
 import { createDeviceCheckEnv } from '@/features/device-checks/device-check-env';
 import { DeviceChecksScreen } from '@/features/device-checks/device-checks-screen';
+import { IntroductionScreen } from '@/features/introduction/introduction-screen';
 import { ReminderScheduler } from '@/features/reminders/reminder-scheduler';
 import {
   ReminderServicesProvider,
@@ -41,6 +43,7 @@ import { SqliteBackupRepository } from '@/repositories/backup-repository';
 import { SqliteRestoreRepository } from '@/repositories/restore-repository';
 import { SqliteSettingsRepository } from '@/repositories/sqlite-settings-repository';
 import { createDeviceBackupPorts, openStagingDatabase } from '@/services/backup/device-backup';
+import { deviceData } from '@/services/data/device-data';
 import { randomUUID } from '@/services/ids/random-uuid';
 import { deviceTimeZone } from '@/services/locale/device-time-zone';
 import { createDeviceMediaPorts } from '@/services/media/device-media';
@@ -58,7 +61,7 @@ export default function RootLayout() {
   // Startup and recovery screens render outside the settings providers (O-044).
   return (
     <DatabaseGate start={startDatabase}>
-      {(db, { restoring }) => <AppSession db={db} restoring={restoring} />}
+      {(db, start) => <AppSession db={db} {...start} />}
     </DatabaseGate>
   );
 }
@@ -68,7 +71,15 @@ export default function RootLayout() {
  * screens, so nothing keeps showing or saving data that was replaced. The router forgets its
  * screens while `RestoredScreen` is shown, so the new session begins on Home.
  */
-function AppSession({ db, restoring }: { db: ClosableSqlDatabase; restoring: boolean }) {
+function AppSession({
+  db,
+  restoring,
+  restart,
+}: {
+  db: ClosableSqlDatabase;
+  restoring: boolean;
+  restart: () => void;
+}) {
   const [session, setSession] = useState<{ id: number; restored: BackupSummary | null }>({
     id: 0,
     restored: null,
@@ -80,6 +91,7 @@ function AppSession({ db, restoring }: { db: ClosableSqlDatabase; restoring: boo
       restored={session.restored}
       openRestore={restoring && session.id === 0}
       onRestored={(restored) => setSession(({ id }) => ({ id: id + 1, restored }))}
+      restart={restart}
     />
   );
 }
@@ -105,6 +117,7 @@ function createAppServices(db: ClosableSqlDatabase) {
   scheduler = reminderScheduler;
   const reminderContent = new SettingController('reminderContent', settings);
   return {
+    introduction: new SettingController('introduction', settings),
     appearance: new SettingController('appearance', settings),
     language: new SettingController('language', settings),
     currency: new SettingController('defaultCurrency', settings),
@@ -140,6 +153,7 @@ function App({
   restored,
   openRestore,
   onRestored,
+  restart,
 }: {
   db: ClosableSqlDatabase;
   /** The restore this session follows, until the user continues. */
@@ -147,10 +161,28 @@ function App({
   /** Start with the restore screen (chosen on the recovery screen). */
   openRestore: boolean;
   onRestored: (summary: BackupSummary) => void;
+  /** Opens the database again, from the start. */
+  restart: () => void;
 }) {
   const [services] = useState(() => createAppServices(db));
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [announced, setAnnounced] = useState(restored);
+  const [introducing, setIntroducing] = useState(false);
+
+  const finishIntroduction = useCallback(() => {
+    setIntroducing(false);
+    // If this cannot be saved, the introduction is shown once more at the next start.
+    services.introduction.setValue('seen').catch(() => {});
+  }, [services]);
+
+  const deleteAll = async () => {
+    await deviceData.setDeletionPending(true);
+    // Startup deletes everything before it opens a new database, also if the app stops here.
+    await services.scheduler.stop();
+    // While the database is still open, startup deletes nothing of it and says so.
+    await db.close().catch(() => {});
+    restart();
+  };
 
   useEffect(() => {
     let current = true;
@@ -160,17 +192,24 @@ function App({
       services.language.load(),
       services.currency.load(),
       services.reminderContent.load(),
+      services.introduction.load(),
       // Plaintext left by an interrupted photo intake is removed at every start (SDD §9).
       services.catalog.photos.purgeTemporary(),
       // Encrypted backups the user has already saved or shared, or left unfinished.
       services.backup.purgeTemporary(),
       // Photo files of a restore that was interrupted.
       services.restore.cleanUp(),
-    ]).finally(() => current && setSettingsLoaded(true));
+    ]).finally(() => {
+      if (!current) return;
+      // Someone with a backup to restore has used Memento before.
+      if (openRestore) finishIntroduction();
+      else setIntroducing(services.introduction.getValue() === 'new');
+      setSettingsLoaded(true);
+    });
     return () => {
       current = false;
     };
-  }, [services]);
+  }, [services, openRestore, finishIntroduction]);
 
   if (!settingsLoaded) return <StartupLoadingScreen />;
 
@@ -183,13 +222,21 @@ function App({
               <ReminderSync scheduler={services.scheduler} content={services.reminderContent} />
               <BackupServiceProvider service={services.backup}>
                 <RestoreServicesProvider services={{ service: services.restore, onRestored }}>
-                  <NavigationTheme>
-                    {announced ? (
-                      <RestoredScreen summary={announced} onContinue={() => setAnnounced(null)} />
-                    ) : (
-                      <RootStack openRestore={openRestore} />
-                    )}
-                  </NavigationTheme>
+                  <DataDeletionProvider
+                    services={{
+                      hasQuarantinedDatabase: deviceData.hasQuarantinedDatabase,
+                      deleteAll,
+                    }}>
+                    <NavigationTheme>
+                      {announced ? (
+                        <RestoredScreen summary={announced} onContinue={() => setAnnounced(null)} />
+                      ) : introducing ? (
+                        <IntroductionScreen onDone={finishIntroduction} />
+                      ) : (
+                        <RootStack openRestore={openRestore} />
+                      )}
+                    </NavigationTheme>
+                  </DataDeletionProvider>
                 </RestoreServicesProvider>
               </BackupServiceProvider>
             </ReminderServicesProvider>
@@ -236,6 +283,7 @@ function RootStack({ openRestore }: { openRestore: boolean }) {
         name="collection/[id]/export"
         options={{ title: t('exportCollection.title') }}
       />
+      <Stack.Screen name="delete-data" options={{ title: t('deleteData.title') }} />
       <Stack.Screen name="inbox" options={{ title: t('inbox.title') }} />
     </Stack>
   );

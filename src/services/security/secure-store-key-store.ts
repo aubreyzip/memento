@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import type { DatabaseKeyStore } from '@/database/bootstrap/ports';
 
-const KEY_NAME = 'memento.database-key.v1';
+export const DATABASE_KEY_NAME = 'memento.database-key.v1';
 
 /**
  * O-019: this-device-only, available after first unlock, and never `requireAuthentication`
@@ -24,4 +24,4 @@ export function createSecureStoreKeyStore(name: string): DatabaseKeyStore & {
   };
 }
 
-export const secureStoreKeyStore: DatabaseKeyStore = createSecureStoreKeyStore(KEY_NAME);
+export const secureStoreKeyStore: DatabaseKeyStore = createSecureStoreKeyStore(DATABASE_KEY_NAME);

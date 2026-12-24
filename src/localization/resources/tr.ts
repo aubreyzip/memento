@@ -406,6 +406,8 @@ export const tr: PartialTranslationResource = {
       'newer-than-app':
         "Verileriniz Memento'nun daha yeni bir sürümüyle kaydedildi. Açmak için uygulamayı güncelleyin.",
       'migration-failed': 'Memento verilerini güncelleyemedi. Verileriniz değiştirilmedi.',
+      'deletion-unfinished':
+        "Memento verilerinizi silmeyi tamamlayamadı, bir kısmı hâlâ bu telefonda olabilir. Tekrar deneyin. İşe yaramazsa Memento'yu kapatıp yeniden açın.",
       'open-failed': 'Memento verilerini açamadı. Verileriniz değiştirilmedi.',
     },
   },
@@ -525,6 +527,43 @@ export const tr: PartialTranslationResource = {
     failed:
       'Koleksiyon içe aktarılamadı. Verileriniz değişmedi. Telefonda boş alan olduğunu kontrol edip tekrar deneyin.',
   },
+  introduction: {
+    purpose: {
+      title: 'Küçük şeyler için bir yer',
+      body: 'Kişiler, yerler, projeler ve günlük hayatla ilgili hediye fikirlerini, planları, tarihleri ve notları saklayın. Aklınıza geleni hemen yazın, sonra düzenleyin.',
+    },
+    local: {
+      title: 'Yalnızca bu telefonda',
+      body: 'Kaydettiğiniz her şey şifrelenir ve bu telefonda kalır. Hesap da bulut da yoktur.',
+    },
+    backup: {
+      title: 'Yedekleme size bağlı',
+      body: "Bu telefonu kaybederseniz ya da uygulamayı kaldırırsanız Memento'daki her şey gider. Verilerinizi korumak ya da yeni bir telefona geçmek için Ayarlar'dan yedek alın.",
+    },
+    start: "Memento'yu kullanmaya başla",
+  },
+  deleteData: {
+    title: 'Tüm verileri sil',
+    intro: "Bu işlem Memento'nun bu telefonda sakladığı her şeyi kalıcı olarak siler:",
+    items: {
+      entries: 'koleksiyonlarınız, kayıtlarınız ve hızlı notlarınız',
+      photos: 'fotoğraflarınız',
+      reminders: 'hatırlatıcılarınız ve bildirimleri',
+      settings: 'ayarlarınız ve verilerinizi şifreleyen anahtarlar',
+    },
+    after: 'Memento ardından yeni yüklenmiş gibi başlar. Bu işlem geri alınamaz.',
+    backups:
+      'Kaydettiğiniz ya da paylaştığınız yedek dosyaları silinmez. Parolasıyla onları yine geri yükleyebilirsiniz.',
+    backUpFirst: 'Önce yedekle',
+    delete: 'Her şeyi sil',
+    confirmTitle: 'Her şey silinsin mi?',
+    confirmBody:
+      'Bu telefondaki tüm koleksiyonlar, kayıtlar, fotoğraflar, hatırlatıcılar ve ayarlar silinecek. Bu işlem geri alınamaz.',
+    olderTitle: 'Eski veriler de silinsin mi?',
+    olderBody:
+      'Bu telefonda açılamayan eski Memento verileri de var. Silinmemiş, saklanmıştı. Devam ederseniz diğer her şeyle birlikte silinir.',
+    failed: 'Memento silmeye başlayamadı. Hiçbir şey silinmedi. Tekrar deneyin.',
+  },
   settings: {
     appearance: {
       label: 'Görünüm',
@@ -561,6 +600,9 @@ export const tr: PartialTranslationResource = {
     },
     importCollection: {
       hint: 'Bir dosyadan tek bir koleksiyon ekler. Hiçbir şeyin yerine geçmez.',
+    },
+    deleteData: {
+      hint: 'Bu telefondaki her şeyi siler. Geri alınamaz.',
     },
     data: {
       label: 'Verileriniz',

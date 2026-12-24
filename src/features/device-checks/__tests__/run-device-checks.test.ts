@@ -115,6 +115,10 @@ function plainSqliteEnv(dir: string, options: { reportsCipher: boolean }) {
     replaceFile: async (from, to) => {
       if (fs.existsSync(full(from))) fs.copyFileSync(full(from), full(to));
     },
+    deleteDatabaseFiles: async () => {
+      for (const f of fs.readdirSync(dir)) if (f.startsWith(name)) fs.rmSync(full(f));
+    },
+    hasQuarantinedFiles: async () => fs.readdirSync(dir).some((f) => f.includes('.quarantine-')),
     removeCheckFiles: async () => {
       removals.files++;
       for (const f of fs.readdirSync(dir)) if (f.startsWith(name)) fs.rmSync(full(f));

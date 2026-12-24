@@ -398,6 +398,8 @@ export const en = {
       'newer-than-app':
         'Your data was saved by a newer version of Memento. Update the app to open it.',
       'migration-failed': 'Memento could not update its data. Your data was not changed.',
+      'deletion-unfinished':
+        'Memento could not finish deleting your data, so some of it may still be on this phone. Try again. If that does not help, close Memento and open it again.',
       'open-failed': 'Memento could not open its data. Your data was not changed.',
     },
   },
@@ -518,6 +520,43 @@ export const en = {
     failed:
       'The collection could not be imported. Your data was not changed. Check that the phone has free space, then try again.',
   },
+  introduction: {
+    purpose: {
+      title: 'A place for the little things',
+      body: 'Keep gift ideas, plans, dates, and notes about people, places, projects, and everyday life. Write something down quickly and sort it later.',
+    },
+    local: {
+      title: 'Only on this phone',
+      body: 'Everything you save is encrypted and stays on this phone. There is no account and no cloud.',
+    },
+    backup: {
+      title: 'Backups are up to you',
+      body: 'If you lose this phone or remove the app, everything in Memento is gone. To keep it safe, or to move to a new phone, make a backup in Settings.',
+    },
+    start: 'Start using Memento',
+  },
+  deleteData: {
+    title: 'Delete all data',
+    intro: 'This permanently deletes everything Memento keeps on this phone:',
+    items: {
+      entries: 'your collections, entries, and quick notes',
+      photos: 'your photos',
+      reminders: 'your reminders and their notifications',
+      settings: 'your settings, and the keys that encrypt your data',
+    },
+    after: 'Memento then starts as if it were new. This cannot be undone.',
+    backups:
+      'Backup files you saved or shared are not deleted. With the password you can still restore them.',
+    backUpFirst: 'Back up first',
+    delete: 'Delete everything',
+    confirmTitle: 'Delete everything?',
+    confirmBody:
+      'All collections, entries, photos, reminders, and settings on this phone will be deleted. This cannot be undone.',
+    olderTitle: 'Delete the older data too?',
+    olderBody:
+      'This phone also has older Memento data that could not be opened. It was kept, not deleted. If you continue, it is deleted together with everything else.',
+    failed: 'Memento could not start deleting. Nothing was deleted. Try again.',
+  },
   settings: {
     appearance: {
       label: 'Appearance',
@@ -554,6 +593,9 @@ export const en = {
     },
     importCollection: {
       hint: 'Adds one collection from a file. Nothing is replaced.',
+    },
+    deleteData: {
+      hint: 'Removes everything from this phone. This cannot be undone.',
     },
     data: {
       label: 'Your data',

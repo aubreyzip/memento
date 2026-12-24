@@ -379,6 +379,15 @@ A failed import must leave the existing live database and attachments usable.
 - The collection, and any type or category that comes with it, goes to the end of the list. Photos and interruptions work as in a full restore.
 - Each screen refuses the other kind of file and says where to use it.
 
+**Delete all data (Phase 5 slice 6, FR-107, O-033).** Settings → "Delete all data" lists what goes, offers a backup first, and asks for confirmation. If a quarantined database is still kept (O-019), a second confirmation of its own covers it.
+
+- **Order:** after the confirmation the app writes an empty marker file (`delete-all-data.pending`, outside the database), stops the reminder scheduler, closes the database, and runs startup again. `startAfterDeletion` (`src/database/bootstrap/data-deletion.ts`) deletes everything before anything is opened, then removes the marker and opens a new, empty database.
+- **Interruption or failure:** the marker is removed last, so the deletion goes on at the next start. A part that fails does not stop the others. Until all of it is gone nothing is opened, and the user sees an error screen with "Try again".
+- **What is deleted** is listed once, in `src/services/data/device-data.ts`: the database with its sidecars and quarantined copies, all photos, temporary and backup cache files, scheduled and shown notifications, and both keys. Settings go with the database. Backup files the user saved elsewhere stay.
+- expo-sqlite caches open connections by name and would hand out one to a deleted file, so the database goes through its `deleteDatabaseAsync`, which refuses while a connection is open. The on-device check `delete-database-files` covers this.
+
+**First-run introduction (FR-001, O-079).** `IntroductionScreen` shows before the app while the setting `introduction` is `new`: on a first start, and after "Delete all data". It is not in backups, and it is skipped when the user chose "Restore from a backup" on the recovery screen.
+
 ## 11. Reminder architecture
 
 - Store reminder definitions in SQLite.

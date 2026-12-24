@@ -42,6 +42,9 @@ export type DeviceCheckEnv = {
   readFile(fileName: string): Promise<Uint8Array | null>;
   /** Copies a file in the database directory, replacing the target if it exists. */
   replaceFile(from: string, to: string): Promise<void>;
+  /** What "Delete all data" does to the app's database, on the check-only one (O-033). */
+  deleteDatabaseFiles(): Promise<void>;
+  hasQuarantinedFiles(): Promise<boolean>;
   /** Deletes every check-only file (the check database, its sidecars, its quarantined copies). */
   removeCheckFiles(): Promise<void>;
   randomBytes: (count: number) => Uint8Array;
@@ -397,6 +400,28 @@ export async function runDeviceChecks(env: DeviceCheckEnv): Promise<DeviceCheckR
       await close(await startReady(fresh, true));
       expectThat(isValidDatabaseKey(await fresh.get()), 'no new key stored');
       return 'new database and key; quarantined files kept';
+    });
+
+    // --- "Delete all data": expo-sqlite must not hand out the deleted database again. ---
+    await check('delete-database-files', 'O-033', async () => {
+      const key = memoryKeyStore(null);
+      await env.removeCheckFiles();
+      const first = await startReady(key, true);
+      await new SqliteSettingsRepository(first).set('appearance', 'dark');
+      await close(first);
+      await env.replaceFile(env.databaseName, `${env.databaseName}.quarantine-check`);
+      expectThat(await env.hasQuarantinedFiles(), 'setup: no quarantined file');
+
+      await env.deleteDatabaseFiles();
+      for (const suffix of ['', '-wal', '-shm', '.quarantine-check']) {
+        const left = await env.readFile(`${env.databaseName}${suffix}`);
+        expectThat(left === null, `still there: ${env.databaseName}${suffix}`);
+      }
+      const second = await startReady(memoryKeyStore(null), true);
+      const appearance = await new SqliteSettingsRepository(second).get('appearance');
+      await close(second);
+      expectThat(appearance === 'system', 'the new database holds old data');
+      return 'database, sidecars, and quarantined copy deleted; a new empty database opened';
     });
 
     // --- O-051: state D with a leftover, uncheckpointed WAL (as after the app is killed). ---

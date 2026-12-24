@@ -38,6 +38,7 @@ export type ReminderText = { preference: ReminderContentPreference; t: Translate
 export class ReminderScheduler {
   private running: Promise<void> | null = null;
   private again = false;
+  private stopped = false;
   private text: ReminderText | null = null;
   /** Exact-alarm access when every alarm was last set; null until this app start has done so. */
   private alarmsSetWithExact: boolean | null = null;
@@ -55,12 +56,20 @@ export class ReminderScheduler {
 
   /** Brings the OS schedule in line. Calls during a sync run it once more afterwards. */
   sync(): Promise<void> {
+    if (this.stopped) return Promise.resolve();
     if (this.running) {
       this.again = true;
       return this.running;
     }
     this.running = this.loop();
     return this.running;
+  }
+
+  /** Ends syncing for good and waits for a running sync, before all data is deleted (O-033). */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    this.again = false;
+    await this.running?.catch(() => {});
   }
 
   /** `sync` without waiting; a failure is retried by the next sync. */

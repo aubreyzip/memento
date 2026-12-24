@@ -14,7 +14,7 @@ export type DatabaseStartResult =
       quarantined: string[];
     }
   | {
-      /** Nothing was created, keyed, quarantined, or modified. */
+      /** Nothing was created, keyed, quarantined, or modified, except as noted. */
       status: 'error';
       reason:
         | 'cipher-unavailable'
@@ -22,7 +22,9 @@ export type DatabaseStartResult =
         | 'key-store-failed'
         | 'newer-than-app'
         | 'migration-failed'
-        | 'open-failed';
+        | 'open-failed'
+        /** The user deleted all data, and part of it is still there (`data-deletion.ts`). */
+        | 'deletion-unfinished';
     };
 
 const quarantineStamp = (now: Date) => now.toISOString().replace(/[:.]/g, '-');

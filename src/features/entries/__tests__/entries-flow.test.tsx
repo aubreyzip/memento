@@ -11,10 +11,8 @@ jest.mock('../../../database/bootstrap/start-database', () => {
   const { FakeEncryptedStorage } = jest.requireActual(
     '../../../database/testing/fake-encrypted-storage',
   );
-  const { openEncryptedDatabase } = jest.requireActual(
-    '../../../database/bootstrap/open-encrypted-database',
-  );
-  return { startDatabase: () => openEncryptedDatabase(new FakeEncryptedStorage().dependencies()) };
+  const { startFakeDatabase } = jest.requireActual('../../../database/testing/start-fake-database');
+  return { startDatabase: () => startFakeDatabase(new FakeEncryptedStorage()) };
 });
 
 jest.mock('../../../services/ids/random-uuid', () => ({
